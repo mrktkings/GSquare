@@ -1,0 +1,22 @@
+// AWS Amplify's settings for the site (store-guide/going-live.md). Amplify builds and deploys on
+// every push to main, and runs any new file in migrations/ first.
+{
+  "name": "g-square",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "G Square Home Decor",
+      // Only the shop's team signs in, at /admin. Nobody can make an account from the site:
+      // logins are made in AWS CloudShell (store-guide/going-live.md, step 4).
+      "emailAndPassword": {
+        "enabled": true,
+        "disableSignUp": true,
+        "minPasswordLength": 10
+      }
+    }
+  }
+}

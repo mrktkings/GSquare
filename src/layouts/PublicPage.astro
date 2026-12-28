@@ -1,0 +1,11 @@
+---
+// One of the pages in src/data/pages.js, built ahead of time (astro.config.mjs).
+import { PAGES } from '../data/pages.js'
+import Site from './Site.astro'
+
+const path = Astro.url.pathname.replace(/\/(index\.html)?$|\.html$/, '') || '/'
+const page = PAGES.find((p) => p.path === path)
+if (!page) throw new Error(`${path} isn't in src/data/pages.js.`)
+---
+
+<Site title={page.title} description={page.description} canonical={`https://gsquarehomedecor.com${page.path === '/' ? '/' : page.path}`} hero={page.path === '/'} />

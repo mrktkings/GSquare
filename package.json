@@ -1,0 +1,30 @@
+{
+  "name": "g-square",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/meta-images.mjs && astro build"
+  },
+  "dependencies": {
+    "@aws-amplifygen3/adapter-astro": "1.0.2",
+    "@aws-amplifygen3/backend-client-js": "1.0.0",
+    "@aws-sdk/client-s3": "3.1197.0",
+    "@aws-sdk/credential-providers": "3.1197.0",
+    "@google/model-viewer": "^4.4.0",
+    "astro": "7.5.3",
+    "aws4fetch": "1.0.20",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router": "7.18.5",
+    "three": "^0.183.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "sharp": "0.35.5"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

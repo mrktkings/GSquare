@@ -1,0 +1,38 @@
+---
+// A product's page. The product itself appears once the app loads, but Google and link previews
+// need it in the page already, so its title, description, Open Graph tags and JSON-LD
+// (src/lib/productMeta.js) are written in here. ?glass= picks the glass it's shown with.
+import Site from '../../layouts/Site.astro'
+import { productMeta, productMetaHtml } from '../../lib/productMeta.js'
+import { type Item, items, keepCopy } from '../../server/catalogue.ts'
+import { site } from '../../server/env.ts'
+import { earlierProduct } from '../../server/old-links.ts'
+
+const slug = Astro.params.slug ?? ''
+let item: Item | undefined
+let failed = false
+try {
+  ;[item] = await items({ slug, glass: Astro.url.searchParams.get('glass') })
+} catch (e) {
+  // The page still works without the extra tags; the app loads the product itself.
+  console.error('Product page: could not read the product.', e)
+  failed = true
+}
+
+const instead = !item && !failed && earlierProduct(slug)
+if (instead) return Astro.redirect(instead, 302)
+
+if (!failed) keepCopy(Astro.cache)
+if (!item && !failed) Astro.response.status = 404
+const meta = item && productMeta(item, site())
+---
+
+{
+  meta ? (
+    <Site title={meta.title} description={meta.description} canonical={meta.jsonLd.url}>
+      <Fragment slot="head" set:html={productMetaHtml(meta)} />
+    </Site>
+  ) : (
+    <Site />
+  )
+}

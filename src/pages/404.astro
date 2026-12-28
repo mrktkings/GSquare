@@ -1,0 +1,10 @@
+---
+// Any address with no page and no file. Never use a catch-all page (src/pages/[...path])
+// instead: Amplify would send it every photo, font and film too, and they'd all go missing.
+import Site from '../layouts/Site.astro'
+
+// A photo or file that doesn't exist gets a short answer, not a whole page.
+if (/\.[a-z0-9]{2,5}$/i.test(Astro.url.pathname)) return new Response('Not found', { status: 404 })
+---
+
+<Site title="Page not found" />

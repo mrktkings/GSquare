@@ -1,0 +1,14 @@
+{
+  "jali-sconce": { "tall": 36 },
+  "jali-double-sconce": { "tall": 33 },
+  "jali-candle-sconce": { "tall": 44 },
+  "patra-sconce": { "tall": 32 },
+  "patra-double-sconce": { "tall": 28 },
+  "padma-sconce": { "tall": 30 },
+  "padma-double-sconce": { "tall": 29 },
+  "mandala-double-sconce": { "tall": 28 },
+  "hansa-sconce": { "tall": 28 },
+  "hansa-double-sconce": { "tall": 25 },
+  "lata-sconce": { "tall": 46 },
+  "lata-chandelier": { "tall": 105 }
+}

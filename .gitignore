@@ -1,0 +1,17 @@
+node_modules
+# Built by Astro (.amplify is what AWS Amplify serves)
+dist
+.amplify
+.astro
+# The local database, photos and emails of "npm run dev"
+.local
+# JPEG copies of the product photos, made on every build (scripts/meta-images.mjs)
+public/media/products/**/*.jpg
+
+# Original photos and models kept outside git
+media-source
+
+# Settings for running the site on your own computer (see .env.example)
+.env
+.env.local
+.env.*.local

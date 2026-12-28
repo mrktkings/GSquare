@@ -1,0 +1,171 @@
+/* Everything here starts with .plc, so it can't affect the rest of the site. */
+.plc {
+  --ink: #f4efe4;
+  --dim: #b4bfb6;
+  --ground: #10211c;
+  --raised: #1b322b;
+  --line: #34503f;
+  --brass: #dcb56a;
+  position: fixed; inset: 0; z-index: 1000;
+  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  background: var(--ground); color: var(--ink);
+  font-size: 15px; line-height: 1.4; outline: none;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The page behind keeps room for its scrollbar, which would show as a strip beside the viewer. */
+html:has(.plc) { scrollbar-gutter: auto; }
+.plc *, .plc *::before, .plc *::after { box-sizing: border-box; }
+.plc button, .plc select, .plc input { font: inherit; color: inherit; letter-spacing: inherit; }
+.plc button { margin: 0; border: 0; background: none; cursor: pointer; }
+.plc button:disabled { opacity: 0.4; cursor: default; }
+.plc :is(button, select, input, canvas):focus-visible,
+.plc-second:focus-within { outline: 2px solid var(--brass); outline-offset: 2px; }
+.plc canvas:focus-visible { outline-offset: -3px; }
+.plc h2, .plc h3, .plc p { margin: 0; }
+.plc svg { flex: none; }
+.plc-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* top bar */
+.plc-bar { display: flex; align-items: center; justify-content: space-between; padding: max(6px, env(safe-area-inset-top)) 6px 6px; }
+.plc-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+.plc-tabs, .plc-seg { display: flex; padding: 3px; border-radius: 999px; background: var(--raised); }
+.plc-tabs button, .plc-seg button { min-height: 38px; padding: 0 16px; border-radius: 999px; color: var(--dim); white-space: nowrap; }
+.plc-tabs button[aria-pressed='true'], .plc-seg button[aria-pressed='true'] { background: var(--ink); color: var(--ground); }
+
+/* the picture */
+.plc-stage { position: relative; min-height: 0; overflow: hidden; background: #081310; }
+.plc-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.plc-start .plc-stage canvas { visibility: hidden; }
+/* Kept on the page, because iPhones pause a video that isn't. */
+.plc-stage video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.plc-outline {
+  position: absolute; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+  --m: 14px; --c: var(--ink);
+  background:
+    linear-gradient(var(--c) 0 0) 0 0 / var(--m) 2px, linear-gradient(var(--c) 0 0) 0 0 / 2px var(--m),
+    linear-gradient(var(--c) 0 0) 100% 0 / var(--m) 2px, linear-gradient(var(--c) 0 0) 100% 0 / 2px var(--m),
+    linear-gradient(var(--c) 0 0) 0 100% / var(--m) 2px, linear-gradient(var(--c) 0 0) 0 100% / 2px var(--m),
+    linear-gradient(var(--c) 0 0) 100% 100% / var(--m) 2px, linear-gradient(var(--c) 0 0) 100% 100% / 2px var(--m);
+  background-repeat: no-repeat;
+}
+.plc-outline.is-on { opacity: 0.8; }
+.plc-hint {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+  padding: 9px 16px; border-radius: 20px; background: rgb(8 19 16 / 0.78); text-align: center; pointer-events: none;
+}
+.plc-tools { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 8px; pointer-events: none; }
+.plc-tools button {
+  pointer-events: auto; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 15px 0 11px;
+  border-radius: 999px; background: rgb(8 19 16 / 0.72);
+}
+.plc-note {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(460px, calc(100% - 24px));
+  display: flex; align-items: center; gap: 8px; padding: 10px 6px 10px 16px; border-radius: 12px; background: var(--ink); color: var(--ground);
+}
+.plc-note button { width: 44px; height: 44px; display: grid; place-items: center; margin-left: auto; flex: none; }
+
+/* choosing a room */
+.plc-start .plc-stage { overflow: auto; }
+.plc-begin {
+  position: relative; min-height: 100%; display: grid; align-content: center; gap: 36px; padding: 28px 20px max(28px, env(safe-area-inset-bottom));
+  background: var(--ground);
+}
+.plc-ways { display: grid; gap: 12px; max-width: 420px; width: 100%; margin: 0 auto; }
+.plc-ways h2 { font: inherit; font-family: var(--font-display, inherit); font-size: clamp(30px, 8vw, 44px); line-height: 1.08; text-wrap: balance; }
+.plc-ways > p { color: var(--dim); margin-bottom: 10px; text-wrap: pretty; }
+.plc .plc-small { margin: 0; font-size: 13.5px; color: var(--dim); }
+.plc .plc-main, .plc-second {
+  display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 52px; padding: 0 22px; border-radius: 999px; font-weight: 600; cursor: pointer;
+}
+.plc .plc-main { background: var(--brass); color: #1c1505; }
+.plc-second { border: 1px solid #5c7667; }
+.plc-second:has(:disabled) { opacity: 0.4; cursor: default; }
+.plc-second input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.plc-samples { max-width: 420px; width: 100%; margin: 0 auto; }
+.plc-samples h3 { font: inherit; color: var(--dim); margin-bottom: 10px; }
+.plc-samples > div { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+.plc-samples button { display: grid; gap: 6px; padding: 0; text-align: left; }
+.plc-samples img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }
+
+/* controls */
+.plc-panel {
+  display: grid; gap: 14px; padding: 12px 14px max(12px, env(safe-area-inset-bottom)); max-height: 46dvh; overflow-y: auto;
+  background: var(--ground);
+}
+.plc-panel section { min-width: 0; }
+.plc-light { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; align-items: center; }
+.plc-light .plc-seg { grid-column: 1 / -1; }
+.plc-light .plc-seg button { flex: 1; }
+.plc-switch { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0; white-space: nowrap; }
+.plc-switch i { width: 44px; height: 26px; border-radius: 13px; background: var(--line); position: relative; transition: background 0.2s; }
+.plc-switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); transition: transform 0.2s; }
+.plc-switch[aria-checked='true'] i { background: var(--brass); }
+.plc-switch[aria-checked='true'] i::after { transform: translateX(18px); }
+.plc-range { display: grid; gap: 0; }
+.plc-range span { display: flex; align-items: center; justify-content: space-between; color: var(--dim); font-size: 14px; }
+.plc-range input { appearance: none; width: 100%; height: 32px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.plc-range input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #5c7667; }
+.plc-range input::-moz-range-track { height: 4px; border-radius: 2px; background: #5c7667; }
+.plc-range input::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%; background: var(--ink); }
+.plc-range input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--ink); }
+.plc-fit { display: grid; gap: 6px; }
+.plc-angles { display: flex; gap: 8px; overflow-x: auto; margin: 0 -14px; padding: 4px 14px; scrollbar-width: none; }
+.plc-angles button { flex: none; width: 80px; padding: 0; color: var(--dim); font-size: 13px; line-height: 1.25; }
+.plc-angles span { display: block; width: 72px; height: 72px; margin: 0 auto 5px; border-radius: 10px; background: #e9e4d9; overflow: hidden; }
+.plc-angles img { width: 100%; height: 100%; display: block; }
+.plc-angles button[aria-pressed='true'] { color: var(--ink); }
+.plc-angles button[aria-pressed='true'] span { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--brass); }
+.plc-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.plc-acts button { display: grid; justify-items: center; gap: 3px; padding: 8px 2px; min-height: 56px; border-radius: 10px; background: var(--raised); font-size: 13px; }
+.plc-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; margin-bottom: 6px; }
+.plc-name label { position: relative; display: flex; align-items: center; min-width: 0; }
+.plc-name select { appearance: none; min-height: 44px; padding: 0 28px 0 0; border: 0; background: none; font-weight: 600; cursor: pointer; max-width: 100%; text-overflow: ellipsis; field-sizing: content; }
+.plc-name select option { background: var(--ground); color: var(--ink); }
+.plc-name label svg { position: absolute; right: 2px; pointer-events: none; }
+.plc-name > span { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plc-name > span { margin-top: -8px; }
+.plc-name > button { grid-area: 1 / 2 / 3; min-height: 44px; padding: 0 4px; color: var(--brass); white-space: nowrap; }
+.plc-glasses { display: flex; gap: 8px; overflow-x: auto; margin: 0 -14px; padding: 4px 14px; scrollbar-width: none; }
+.plc-glasses button { flex: none; width: 68px; height: 68px; padding: 5px; border-radius: 10px; background: #e9e4d9; }
+.plc-glasses button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--brass); }
+.plc-pick .plc-small { margin-top: 6px; }
+.plc-glasses img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+/* 3D */
+.plc-model canvas { cursor: grab; }
+.plc-model canvas:active { cursor: grabbing; }
+/* Only there to open the phone's own AR. */
+.plc-ar { position: absolute; left: 0; bottom: 0; width: 2px; height: 2px; pointer-events: none; --poster-color: transparent; --progress-bar-color: transparent; }
+.plc .plc-stage > .plc-main { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); white-space: nowrap; }
+
+@media (hover: hover) {
+  .plc-icon:not(span):hover, .plc-acts button:not(:disabled):hover { background: var(--line); }
+  .plc-tools button:hover { background: #081310; }
+  .plc-glasses button:hover { background: #fff; }
+  .plc-angles button:hover { color: var(--ink); }
+  .plc-second:hover { border-color: var(--ink); }
+  .plc .plc-main:not(:disabled):hover { background: #ebc882; }
+  .plc-samples button:hover img { opacity: 0.86; }
+}
+
+/* A wide screen, or a phone on its side: controls beside the picture. */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .plc { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 340px; }
+  .plc-bar { grid-column: 1 / -1; }
+  .plc-start .plc-stage { grid-column: 1 / -1; }
+  .plc-panel { max-height: none; align-content: start; gap: 22px; padding: 14px 20px 20px; }
+  .plc-angles { flex-wrap: wrap; overflow: visible; margin: 0 -4px; padding: 4px 0; gap: 12px 0; }
+  .plc-angles button { width: 77px; }
+  .plc-pick { order: -1; }
+  .plc-name { display: flex; flex-wrap: wrap; column-gap: 10px; margin: 0; }
+  .plc-name > span { margin: 0; }
+  .plc-name > button { margin: 0; padding: 0; flex-basis: 100%; text-align: left; }
+  .plc-glasses { flex-wrap: wrap; overflow: visible; margin: 0; padding: 4px 0; gap: 7px; }
+  .plc-glasses button { width: 54px; height: 54px; padding: 4px; }
+  .plc-begin { grid-template-columns: minmax(0, 400px) minmax(0, 460px); justify-content: center; align-items: center; gap: clamp(32px, 7vw, 96px); }
+  .plc-ways, .plc-samples { max-width: none; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plc * { transition: none !important; }
+}

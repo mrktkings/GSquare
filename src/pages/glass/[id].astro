@@ -1,0 +1,22 @@
+---
+// Every light that comes in one glass. The glass library is edited in the admin, so these pages are
+// answered by the server, not built ahead of time.
+import Site from '../../layouts/Site.astro'
+import { shopDb } from '../../server/db.ts'
+import { keepCopy } from '../../server/catalogue.ts'
+
+let glass: { name: string; description: string; swatch: string | null } | null = null
+let failed = false
+try {
+  const { data, error } = await shopDb().from('glasses').select('name, description, swatch').eq('id', Astro.params.id ?? '').maybeSingle()
+  if (error) throw error
+  glass = data
+  keepCopy(Astro.cache)
+} catch (e) {
+  console.error('Glass page: could not read the glass.', e)
+  failed = true
+}
+if (!glass && !failed) Astro.response.status = 404
+---
+
+{glass ? <Site title={`Lights in ${glass.name}`} description={glass.description || undefined} /> : <Site />}

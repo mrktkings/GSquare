@@ -1,0 +1,78 @@
+---
+// The page every address starts from: the <head>, and an empty #root that the React app
+// (src/main.jsx) fills in.
+import '../styles/base.css'
+import '../styles/layout.css'
+import '../styles/home.css'
+import '../styles/shop.css'
+import '../styles/pages.css'
+import { DESCRIPTION, fullTitle, NAME } from '../data/pages.js'
+
+interface Props {
+  title?: string
+  description?: string
+  canonical?: string
+  // The home page's room, fetched first.
+  hero?: boolean
+}
+const { title = '', description = DESCRIPTION, canonical, hero = false } = Astro.props
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#12201a" />
+    <meta name="description" content={description} />
+    <title>{fullTitle(title)}</title>
+    {canonical && <link rel="canonical" href={canonical} />}
+    <!-- A product page brings its own Open Graph tags (src/pages/products/[slug].astro). -->
+    <slot name="head">
+      <meta property="og:site_name" content={NAME} />
+      <meta property="og:title" content={fullTitle(title)} />
+      <meta property="og:description" content={description} />
+      <meta property="og:image" content="https://gsquarehomedecor.com/media/brand/share.jpg" />
+    </slot>
+    <link rel="icon" type="image/png" href="/favicon-48.png" sizes="48x48" />
+    <link rel="icon" type="image/png" href="/icon-192.png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Fonts are served from this site (see the @font-face rules in src/styles/base.css). -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/forum-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/hanken-grotesk-latin.woff2" crossorigin />
+    {
+      hero && (
+        <Fragment>
+          <link rel="preload" as="image" type="image/webp" href="/media/site/living-phone.webp" media="(max-width: 700px)" fetchpriority="high" />
+          <link rel="preload" as="image" type="image/webp" href="/media/site/living.webp" media="(min-width: 701px)" fetchpriority="high" />
+        </Fragment>
+      )
+    }
+    <!-- Meta Pixel. Put G Square's Pixel id in PIXEL and it starts; while it's empty nothing
+         loads. Shopping events are sent from src/lib/pixel.js. Not loaded on /admin, or on order
+         pages (/orders/...), whose address is private. -->
+    <script is:inline>
+      var PIXEL = '';
+      if (PIXEL && !/^\/(admin|orders)(\/|$)/.test(location.pathname)) {
+        !function(f,b,e,v,n){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+        n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+        if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];
+        var go=function(){var t=b.createElement(e);t.async=!0;t.src=v;b.head.appendChild(t)};
+        var later=function(){setTimeout(go,1500)};
+        b.readyState==='complete'?later():f.addEventListener('load',later)}(window,document,'script',
+        'https://connect.facebook.net/en_US/fbevents.js');
+        // Page changes are reported by src/components/Layout.jsx, which leaves order pages out.
+        fbq.disablePushState = true;
+        fbq('init', PIXEL);
+        fbq('track', 'PageView');
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript><p style="padding:24px">This shop needs JavaScript. Please turn it on, or email support@gsquarehomedecor.com.</p></noscript>
+    <script>
+      import '../main.jsx'
+    </script>
+  </body>
+</html>
