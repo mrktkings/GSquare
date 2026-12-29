@@ -155,10 +155,10 @@ function Admin() {
         <p>
           <strong>{user.email}</strong> isn’t an admin of this shop.
         </p>
-        <p className="soft">To make it one, run this in AWS CloudShell, then reload this page:</p>
-        <pre className="gate__code">
-          aws amplifygen3 db query "insert into public.admins (user_id) values ('{user.id}')" --app g-square --env production
-        </pre>
+        <p className="soft">
+          To make it one, open Amplify → g-square → SQL Editor, choose production, run this, then reload this page:
+        </p>
+        <pre className="gate__code">insert into public.admins (user_id) values ('{user.id}') on conflict do nothing;</pre>
         <button type="button" className="btn btn--line btn--wide" onClick={signOut}>
           Sign out
         </button>

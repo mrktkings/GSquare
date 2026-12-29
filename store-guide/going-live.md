@@ -35,22 +35,41 @@ It starts working on the next deploy (step 5).
 
 ## 4. The admin's login
 
-Logins are made in **AWS CloudShell** (the `>_` icon at the top of the AWS console), in the same region. Change
+Two parts: make the login, then make it an admin. Use the same email in both.
+
+**Make the login** in **AWS CloudShell** (the `>_` icon at the top of the AWS console), in the same region. Change
 the email; it asks for a password of 10 characters or more without showing it.
 
 ```bash
 EMAIL=you@example.com
-read -s -p "Password: " PASSWORD; echo
-printf %s "$PASSWORD" | aws amplifygen3 backend user create --app g-square --env production --email "$EMAIL" --email-verified
-ID=$(aws amplifygen3 backend user get --app g-square --env production --email "$EMAIL" --query Id --output text)
-aws amplifygen3 db query "insert into public.admins (user_id) values ('$ID')" --app g-square --env production
+read -s -p "Password: " PASSWORD; echo; printf %s "$PASSWORD" | aws amplifygen3 backend user create --app g-square --env production --email "$EMAIL" --email-verified
 ```
 
-Then log in at `https://<site>/admin`. If CloudShell doesn't know `amplifygen3`, update its AWS CLI first (AWS's
-page "Install or update the AWS CLI", Linux).
+If CloudShell doesn't know `amplifygen3`, update its AWS CLI first (AWS's page "Install or update the AWS CLI", Linux).
 
-To remove someone, run `delete from public.admins where user_id = '…'` the same way, then
-`aws amplifygen3 backend user delete --app g-square --env production --email …`.
+**Make it an admin** in Amplify → `g-square` → **SQL Editor**, with `production` chosen at the top. Change the
+email and press **Run**:
+
+```sql
+insert into public.admins (user_id)
+select id from auth."user" where email = 'you@example.com'
+on conflict do nothing
+returning user_id;
+```
+
+It should show one row. No row means the email doesn't match a login, or it's already an admin. Then log in at
+`https://<site>/admin`, or reload the page if it says "No access".
+
+Don't use `aws amplifygen3 db query` in CloudShell for this: it downloads a large tool first and runs out of space.
+
+**To remove someone**, run this in the SQL Editor:
+
+```sql
+delete from public.admins
+where user_id = (select id from auth."user" where email = 'you@example.com');
+```
+
+Then, in CloudShell: `aws amplifygen3 backend user delete --app g-square --env production --email you@example.com`.
 
 ## 5. Keys
 
