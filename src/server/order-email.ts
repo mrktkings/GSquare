@@ -24,16 +24,16 @@ export type Order = {
   order_items: OrderItem[]
 }
 
-const SERIF = `Georgia,'Times New Roman',serif`
-const SANS = `-apple-system,'Segoe UI',Helvetica,Arial,sans-serif`
-const PINE = '#12201a'
-const INK = '#17211c'
-const SOFT = '#56625b'
-const PLASTER = '#ecede7'
+export const SERIF = `Georgia,'Times New Roman',serif`
+export const SANS = `-apple-system,'Segoe UI',Helvetica,Arial,sans-serif`
+export const PINE = '#12201a'
+export const INK = '#17211c'
+export const SOFT = '#56625b'
+export const PLASTER = '#ecede7'
 const LINE = '#dcdfd7'
 const BRASS = '#7e5a1b'
 
-const esc = (value: unknown) =>
+export const esc = (value: unknown) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
 
 // Some email apps can't show WebP, so photos go out as their JPEG copy.

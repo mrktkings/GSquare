@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { backend } from '../lib/backend.js'
 
-// Who's signed in to the admin. Only the shop's team signs in (LoginForm.jsx); customers
-// check out without an account, so nothing outside src/admin uses this.
+// Who's signed in to the admin. Only the shop's team signs in here (LoginForm.jsx).
+// A customer's login is a separate thing (src/store/AccountContext.jsx).
 // Having a login isn't enough: its id must be in the database's admins table.
 const AuthContext = createContext(null)
 

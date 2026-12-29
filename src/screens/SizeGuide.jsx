@@ -3,12 +3,12 @@ import SizeTool from '../components/SizeTool.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
 
 const HEIGHTS = [
-  ['Over a dining table', 'Lowest point 30 to 36 in above the table. Add 3 in for each foot of ceiling over 8 ft.'],
-  ['Foyer or open floor', 'Lowest point at least 7 ft above the floor.'],
-  ['Hallway sconces', '60 to 66 in from the floor to the middle of the backplate, 8 to 10 ft apart.'],
-  ['Either side of a bathroom mirror', '60 to 66 in from the floor, 36 to 40 in apart, so the light falls evenly on your face.'],
-  ['Beside a bed', '50 to 60 in from the floor. Sit up in bed first: the glass should be about level with your shoulder.'],
-  ['Either side of a fireplace or painting', 'Level with the middle of the painting, 6 to 12 in from its edge.'],
+  ['Over a dining table', '30 to 36 in above the table, plus 3 in for each foot of ceiling over 8 ft'],
+  ['Foyer or open floor', 'At least 7 ft above the floor'],
+  ['Hallway', '60 to 66 in up, 8 to 10 ft apart'],
+  ['Bathroom mirror', '60 to 66 in up, 36 to 40 in apart'],
+  ['Beside a bed', '50 to 60 in up'],
+  ['Fireplace or painting', 'Level with the middle of the painting, 6 to 12 in from its edge'],
 ]
 
 export default function SizeGuide() {
@@ -16,8 +16,7 @@ export default function SizeGuide() {
   return (
     <div className="wrap guide">
       <div className="page-head">
-        <h1>Size and height guide</h1>
-        <p>Type in your room. The drawing is to scale.</p>
+        <h1>Size guide</h1>
       </div>
       <SizeTool withTable />
       <section className="guide__heights">
@@ -30,9 +29,9 @@ export default function SizeGuide() {
             </div>
           ))}
         </dl>
-        <p className="soft">These are common rules of thumb, and every room is different. If you’re between two sizes, the larger one usually looks better.</p>
+        <p className="soft">Rules of thumb. Measure chandeliers to the lowest point, and sconces from the floor to the middle of the backplate.</p>
         <p>
-          Not sure? <Link to="/contact">Send us a photo of the room</Link> and we’ll suggest a size.
+          Not sure? <Link to="/contact">Ask us</Link>.
         </p>
       </section>
     </div>

@@ -5,11 +5,13 @@ import useModal from '../hooks/useModal.js'
 import { Engine, MAX_LAMPS } from './engine.js'
 import { ANGLES, DESIGNS, ROOMS, SPECS, glassesOf, specFor } from './lamps.js'
 import { Icon } from './icons.jsx'
+import Panel from './Panel.jsx'
 import './placement.css'
 
 const MAX_PHOTO = 2048
 const LOST = 'That light couldn’t be loaded. Check your connection and try again.'
 const SHOT = 72 // size of the little pictures on the angle buttons
+const TOLD = 6000 // milliseconds that a new light's note stays up
 const WARMTH = [[2700, 'Warm'], [4000, 'Neutral'], [6000, 'Cool']]
 
 /** Reads a picture into a canvas, the right way up and no bigger than needed. */
@@ -32,6 +34,15 @@ function cameraProblem(error) {
   return 'The camera could not be opened. Use a photo of your room instead.'
 }
 
+/** What to say while the camera follows the room. Nothing, when all is well. */
+function advice(follow, hung, away) {
+  if (follow === 'dark') return 'It’s too dark to see the room. Turn on a light.'
+  if (follow === 'plain') return 'Show more of the room, like a corner or a door.'
+  if (!hung) return ''
+  if (follow === 'lost') return 'Point back to where the light was.'
+  return away ? 'Follow the arrow to your light.' : ''
+}
+
 export default function Placement({ product, glassId, onClose, onChoose }) {
   const [spec, setSpec] = useState(() => specFor(product?.slug, glassId)) // the light being placed or changed
   const [view, setView] = useState('start') // start, room, model
@@ -48,11 +59,15 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
   const [busy, setBusy] = useState(false)
   const [broken, setBroken] = useState(false) // no WebGL
   const [dragging, setDragging] = useState(false)
+  const [follow, setFollow] = useState('off') // how well the light holds on to the room in the live camera
+  const [away, setAway] = useState(false) // the light is out of the picture
+  const [told, setTold] = useState(true) // that a light stays where it's put
 
   const dialog = useModal(() => onClose?.())
   const canvas = useRef(null)
   const video = useRef(null)
   const outline = useRef(null)
+  const arrow = useRef(null)
   const engine = useRef(null)
   const stream = useRef(null)
   const picked = scene.lamps.find((l) => l.id === scene.picked)
@@ -62,12 +77,16 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
   useEffect(() => {
     let e
     try {
-      e = new Engine(canvas.current, setScene, (box) => {
+      e = new Engine(canvas.current, setScene, (box, way) => {
         const el = outline.current
-        if (!el || !box) return
-        const [l, t, r, b] = box
-        el.style.cssText = `left:${l * 100}%;top:${t * 100}%;width:${(r - l) * 100}%;height:${(b - t) * 100}%`
-      })
+        if (el) el.hidden = !box
+        if (el && box) {
+          const [l, t, r, b] = box
+          el.style.cssText = `left:${l * 100}%;top:${t * 100}%;width:${(r - l) * 100}%;height:${(b - t) * 100}%`
+        }
+        setAway(way != null)
+        arrow.current?.style.setProperty('--way', `${way ?? 0}deg`)
+      }, setFollow)
     } catch {
       setBroken(true)
       setNote('This browser can’t draw 3D pictures. Try another browser, or update this one.')
@@ -108,7 +127,7 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
   const stopCamera = () => {
     stream.current?.getTracks().forEach((t) => t.stop())
     stream.current = null
-    engine.current?.stopSensor()
+    engine.current?.closeCamera()
     setLive(false)
   }
 
@@ -127,8 +146,8 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
     }
     setBusy(true)
     setNote('')
-    // Asked for straight from the tap, because iPhones insist on it.
-    const sensor = engine.current.startSensor()
+    // Straight from the tap, because iPhones insist on it.
+    const ready = engine.current.openCamera()
     try {
       const s = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -141,26 +160,26 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
       v.srcObject = s
       await v.play()
       if (!v.videoWidth) await new Promise((ok) => { v.onloadeddata = ok })
-      engine.current.setRoom(v, { live: true })
-      v.onresize = () => engine.current?.resize() // the phone was turned
+      await ready
+      if (!engine.current?.live) return
+      engine.current.follow(v)
       setLive(true)
       enter()
-      await sensor
     } catch (error) {
-      engine.current?.stopSensor()
+      engine.current?.closeCamera()
       setNote(cameraProblem(error))
     } finally {
       setBusy(false)
     }
   }
 
-  const usePicture = async (src, turn = 0) => {
+  const usePicture = async (src, about) => {
     setBusy(true)
     try {
       const picture = await readPicture(src)
       if (!engine.current) return
       stopCamera()
-      engine.current.setRoom(picture, { turn })
+      engine.current.setRoom(picture, about)
       enter()
     } catch {
       setNote('That picture couldn’t be opened. Try a JPG or PNG.')
@@ -178,8 +197,8 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
     URL.revokeObjectURL(url)
   }
 
-  const freeze = () => {
-    engine.current.freeze()
+  const freeze = async () => {
+    await engine.current.freeze()
     stopCamera()
   }
 
@@ -191,6 +210,7 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
     try {
       await engine.current.add(choice, x, y, settings)
       setPlacing(false)
+      if (engine.current?.live) setTold(false)
     } catch {
       setNote(LOST)
     } finally {
@@ -274,7 +294,7 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) d.moved = true
     if (d.hit && d.moved) {
       const [x, y] = point(e)
-      engine.current.move(d.hit, x + d.gap[0], y + d.gap[1])
+      engine.current.move(d.hit, x + d.gap[0], y + d.gap[1], true)
     }
   }
   const up = (e) => {
@@ -283,6 +303,7 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
     if (touches.current.size) return
     drag.current = null
     setDragging(false)
+    if (d?.hit && d.moved) engine.current.letGo(d.hit)
     if (!d || view === 'model' || d.moved || d.hit || e.type === 'pointercancel') return
     const [x, y] = point(e)
     if (placing) { if (!waiting) place(x, y) }
@@ -349,7 +370,15 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000)
   }
 
+  // Said once, for a while: the light belongs to the room now, not to the screen.
+  useEffect(() => {
+    if (told || follow !== 'held') return
+    const t = setTimeout(() => setTold(true), TOLD)
+    return () => clearTimeout(t)
+  }, [told, follow])
+
   const ceiling = spec.hang === 'ceiling'
+  const tip = live && !dragging ? advice(follow, scene.lamps.length > 0 && !placing, away) : ''
   const inRoom = view === 'room'
   const inModel = view === 'model'
   const angles = (chosen, onPick) => (
@@ -368,7 +397,7 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
         <button type="button" className="plc-icon" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
         <div className="plc-tabs" role="group" aria-label="View">
           <button type="button" aria-pressed={view !== 'model'} onClick={() => setView(engine.current?.source ? 'room' : 'start')}>In your room</button>
-          <button type="button" aria-pressed={view === 'model'} onClick={() => { if (live) freeze(); setView('model') }}>In 3D</button>
+          <button type="button" aria-pressed={view === 'model'} onClick={() => setView('model')}>In 3D</button>
         </div>
         {inRoom ? (
           <button type="button" className="plc-icon" onClick={savePicture} disabled={!scene.lamps.length} aria-label="Save picture"><Icon name="save" /></button>
@@ -383,8 +412,13 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
         />
         <video ref={video} playsInline muted aria-hidden="true" />
         {inRoom && picked && <div ref={outline} className={`plc-outline${dragging || scene.lamps.length > 1 ? ' is-on' : ''}`} aria-hidden="true" />}
-        {inRoom && (placing || waiting) && (
-          <p className="plc-hint" role="status">{waiting ? 'Loading the light…' : ceiling ? 'Tap the ceiling where the chandelier should hang' : 'Tap the wall where the light should go'}</p>
+        {inRoom && live && <div ref={arrow} className="plc-way" hidden={!away || dragging} aria-hidden="true"><Icon name="way" /></div>}
+        {inRoom && (placing || waiting || tip || (live && !told && follow === 'held')) && (
+          <p className="plc-hint" role="status">
+            {waiting ? 'Loading the light…'
+              : placing ? <>{ceiling ? 'Tap the ceiling' : 'Tap the wall'}{tip && <small>{tip}</small>}</>
+              : tip || 'It stays there. Walk around it.'}
+          </p>
         )}
         {inRoom && (
           <div className="plc-tools">
@@ -392,22 +426,22 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
             <button type="button" onClick={() => { stopCamera(); setView('start') }}><Icon name="room" />Change room</button>
           </div>
         )}
-        {inModel && <p className="plc-hint" role="status">{shots.length ? 'Drag to turn it all the way around' : 'Loading the light…'}</p>}
+        {inModel && <p className="plc-hint" role="status">{shots.length ? 'Drag to turn' : 'Loading the light…'}</p>}
         {inModel && !ceiling && <OnMyWall spec={spec} />}
         {view === 'start' && (
           <div className="plc-begin">
             <div className="plc-ways">
               <h2>See it in your room</h2>
-              <p>Point your camera at the wall, tap where the light should go, then turn the room down to see it glow.</p>
+              <p>Point at the {ceiling ? 'ceiling' : 'wall'}, then tap where the light goes.</p>
               <button type="button" className="plc-main" onClick={useCamera} disabled={busy || broken}><Icon name="camera" />{busy ? 'Opening…' : 'Use my camera'}</button>
-              <label className="plc-second"><Icon name="photo" />Use a photo of my room<input type="file" accept="image/*" disabled={busy || broken} onChange={useFile} /></label>
-              <p className="plc-small">Your camera and photos stay on this device. Nothing is uploaded.</p>
+              <label className="plc-second"><Icon name="photo" />Use a photo<input type="file" accept="image/*" disabled={busy || broken} onChange={useFile} /></label>
+              <p className="plc-small">Nothing is uploaded.</p>
             </div>
             <div className="plc-samples">
-              <h3>Or try one of ours</h3>
+              <h3>Or try a sample room</h3>
               <div>
                 {[...ROOMS].sort((a, b) => (b.for === spec.hang) - (a.for === spec.hang)).map((r) => (
-                  <button key={r.id} type="button" disabled={busy || broken} onClick={() => usePicture(`/media/lights/rooms/${r.id}.webp`, r.turn)}>
+                  <button key={r.id} type="button" disabled={busy || broken} onClick={() => usePicture(`/media/lights/rooms/${r.id}.webp`, { turn: r.turn, straight: true })}>
                     <img src={`/media/lights/rooms/${r.id}-small.webp`} alt="" width="240" height="180" />{r.name}
                   </button>
                 ))}
@@ -419,7 +453,25 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
       </div>
 
       {view !== 'start' && (
-        <div className="plc-panel">
+        <Panel label={inRoom && (!picked || placing) ? 'Room light and bulb color' : inRoom ? 'Size, angle and light' : 'Angle and light'} moving={dragging || placing}>
+          <section className="plc-pick" aria-label="Choose a light">
+            <div className="plc-name">
+              <label><span className="plc-hide">Design</span>
+                <select value={spec.design} onChange={(e) => choose(glassesOf(e.target.value).find((s) => s.glass === spec.glass) ?? glassesOf(e.target.value)[0])}>
+                  {DESIGNS.map((d) => <option key={d} value={d}>{glassesOf(d)[0].designName}</option>)}
+                </select><Icon name="down" />
+              </label>
+              <span>{spec.glassName}</span>
+              {onChoose && <button type="button" onClick={() => onChoose({ slug: spec.design, glassId: spec.glass })}>View light</button>}
+            </div>
+            <div className="plc-glasses" role="group" aria-label="Glass">
+              {glassesOf(spec.design).map((s) => (
+                <button key={s.key} type="button" aria-pressed={s.key === spec.key} aria-label={s.glassName} title={s.glassName} onClick={() => choose(SPECS[s.key])}>
+                  <img src={s.thumb} alt="" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          </section>
           {inModel && <section className="plc-fit" aria-label="Position">{angles(angle, look)}</section>}
           {inRoom && picked && !placing && (
             <section className="plc-fit" aria-label="Position">
@@ -434,37 +486,17 @@ export default function Placement({ product, glassId, onClose, onChoose }) {
               </div>
             </section>
           )}
-          {(inRoom || inModel) && (
-            <section className="plc-light" aria-label="Light">
-              <button type="button" className="plc-switch" role="switch" aria-checked={on} onClick={() => setOn(!on)}><i />Light {on ? 'on' : 'off'}</button>
-              <label className="plc-range"><span><Icon name="moon" />Room light<Icon name="sun" /></span>
-                <input type="range" min="0.05" max="1" step="0.01" value={ambient} onChange={(e) => setAmbient(+e.target.value)} aria-valuetext={ambient < 0.25 ? 'Night' : ambient < 0.6 ? 'Evening' : 'Day'} />
-              </label>
-              <div className="plc-seg" role="group" aria-label="Bulb color">
-                {WARMTH.map(([k, name]) => <button key={k} type="button" aria-pressed={kelvin === k} onClick={() => setKelvin(k)}>{name}</button>)}
-              </div>
-            </section>
-          )}
-          <section className="plc-pick" aria-label="Choose a light">
-            <div className="plc-name">
-              <label><span className="plc-hide">Design</span>
-                <select value={spec.design} onChange={(e) => choose(glassesOf(e.target.value).find((s) => s.glass === spec.glass) ?? glassesOf(e.target.value)[0])}>
-                  {DESIGNS.map((d) => <option key={d} value={d}>{glassesOf(d)[0].designName}</option>)}
-                </select><Icon name="down" />
-              </label>
-              <span>{spec.glassName}</span>
-              {onChoose && <button type="button" onClick={() => onChoose({ slug: spec.design, glassId: spec.glass })}>View this light</button>}
+          <section className="plc-light" aria-label="Light">
+            <button type="button" className="plc-switch" role="switch" aria-checked={on} onClick={() => setOn(!on)}><i />Light {on ? 'on' : 'off'}</button>
+            <label className="plc-range"><span><Icon name="moon" />Room light<Icon name="sun" /></span>
+              <input type="range" min="0.05" max="1" step="0.01" value={ambient} onChange={(e) => setAmbient(+e.target.value)} aria-valuetext={ambient < 0.25 ? 'Night' : ambient < 0.6 ? 'Evening' : 'Day'} />
+            </label>
+            <div className="plc-seg" role="group" aria-label="Bulb color">
+              {WARMTH.map(([k, name]) => <button key={k} type="button" aria-pressed={kelvin === k} onClick={() => setKelvin(k)}>{name}</button>)}
             </div>
-            <div className="plc-glasses" role="group" aria-label="Glass">
-              {glassesOf(spec.design).map((s) => (
-                <button key={s.key} type="button" aria-pressed={s.key === spec.key} aria-label={s.glassName} title={s.glassName} onClick={() => choose(SPECS[s.key])}>
-                  <img src={s.thumb} alt="" loading="lazy" />
-                </button>
-              ))}
-            </div>
-            <p className="plc-small">Sizes shown are approximate.</p>
           </section>
-        </div>
+          <p className="plc-small">Sizes shown are approximate.</p>
+        </Panel>
       )}
     </div>
   )

@@ -29,7 +29,7 @@ export function oldLink(pathname: string): Link | null {
     case 'custom-orders-and-b2b':
       return { to: '/custom', status: 301 }
     case 'my-account':
-      return { to: '/track', status: 302 }
+      return { to: '/account', status: 302 }
     case 'cart':
       return { to: '/shop', status: 302 }
     case 'privacy-policy':

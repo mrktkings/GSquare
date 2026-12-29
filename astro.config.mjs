@@ -38,7 +38,8 @@ export default defineConfig({
   // The photos are made the right size before they get here, so Astro's own resizing is left out.
   image: { service: passthroughImageService() },
   // Astro would refuse the custom project form whenever Amplify's edge changes the address it
-  // sees. Nothing here relies on cookies, which is what that check protects.
+  // sees. The one thing that relies on a cookie, the customer's account, has its own check
+  // (src/pages/api/account.ts).
   security: { checkOrigin: false },
   vite: {
     define: Object.fromEntries(['AMPLIFY_BACKEND_URL', 'AMPLIFY_BACKEND_PUBLISHABLE_KEY'].map(forBrowser)),

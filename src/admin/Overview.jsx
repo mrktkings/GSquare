@@ -85,7 +85,7 @@ export default function Overview() {
                 ),
               )
             ) : (
-              <p>Nothing waiting. All orders are shipped and every message is read.</p>
+              <p>Nothing waiting.</p>
             )}
           </section>
 
@@ -162,7 +162,7 @@ export default function Overview() {
             )}
           </Panel>
 
-          <Panel title="Low stock" note="Two or fewer left. Options with no stock count aren’t listed." className="board__low">
+          <Panel title="Low stock" note="Two or fewer left." className="board__low">
             <ul className="rows" id="low">
               {data.low.map((v) => (
                 <li key={`${v.product_id}-${v.option}`}>

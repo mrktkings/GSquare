@@ -23,10 +23,10 @@ export const ROOMS = [
 export const roomOf = (id) => ROOMS.find((r) => r.id === id)
 
 export const GLASS_FAMILIES = [
-  { id: 'mosaic', label: 'Mosaic', about: 'Chips of colored glass set by hand in grout. Lit, they throw color on the wall.' },
-  { id: 'amber', label: 'Amber', about: 'Pressed glass in a warm gold tint.' },
-  { id: 'clear', label: 'Clear and smoke', about: 'Cut and fluted glass that shows the bulb and sparkles.' },
-  { id: 'white', label: 'White and frosted', about: 'Opal and frosted glass for a soft, even light.' },
+  { id: 'mosaic', label: 'Mosaic' },
+  { id: 'amber', label: 'Amber' },
+  { id: 'clear', label: 'Clear and smoke' },
+  { id: 'white', label: 'White and frosted' },
 ]
 export const familyOf = (id) => GLASS_FAMILIES.find((f) => f.id === id)
 

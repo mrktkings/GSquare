@@ -24,11 +24,11 @@ export default function Footer() {
       <div className="wrap footer__top">
         <div className="footer__brand">
           <img src="/media/brand/logo.png" alt="G Square Home Decor" width="492" height="189" loading="lazy" />
-          <p>Antique brass lighting, handcrafted in India and shipped across the United States.</p>
+          <p>Antique brass lighting, handcrafted in India.</p>
           <Newsletter />
         </div>
-        <Column title="Shop" links={[['/shop', 'All lighting'], ...categories.map((c) => [`/shop/${c.id}`, c.label]), ['/glass', 'Glass library'], ['/size-guide', 'Size guide'], ['/custom', 'Custom and trade']]} />
-        <Column title="Help" links={[['/track', 'Track an order'], ['/faq', 'Questions'], ['/policies/shipping', 'Shipping'], ['/policies/returns', 'Returns'], ['/contact', 'Contact']]} />
+        <Column title="Shop" links={[['/shop', 'All lighting'], ...categories.map((c) => [`/shop/${c.id}`, c.label]), ['/glass', 'Glass library'], ['/custom', 'Custom and trade']]} />
+        <Column title="Help" links={[['/account', 'Your account'], ['/track', 'Track an order'], ['/faq', 'Questions'], ['/policies/shipping', 'Shipping'], ['/policies/returns', 'Returns'], ['/contact', 'Contact']]} />
         <div className="footer__col">
           <h2>Get in touch</h2>
           <ul>
@@ -115,14 +115,14 @@ function Newsletter() {
   if (state === 'done') {
     return (
       <p className="newsletter__done" role="status">
-        You’re on the list. We’ll write when there’s a new design or an offer.
+        You’re on the list.
       </p>
     )
   }
   const problem = state !== 'idle' && state !== 'sending' && state
   return (
     <form className="newsletter" onSubmit={submit} noValidate>
-      <label htmlFor="newsletter-email">New designs and offers by email</label>
+      <label htmlFor="newsletter-email">New designs and offers</label>
       <div>
         <input id="newsletter-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" aria-invalid={!!problem} aria-describedby={problem ? 'newsletter-problem' : undefined} />
         <button type="submit" className="btn btn--brass" disabled={state === 'sending'}>

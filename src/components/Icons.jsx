@@ -34,6 +34,7 @@ export const BoxIcon = icon(<><path d="M4 8l8-4 8 4v8l-8 4-8-4z" /><path d="M4 8
 export const LampIcon = icon(<><path d="M12 3v4M6 13a6 6 0 0 1 12 0z" /><path d="M10 16a2 2 0 0 0 4 0" /></>)
 export const GlassIcon = icon(<><circle cx="12" cy="12" r="8" /><path d="M8 5l3 6-6 3M11 11l6-3M11 11l4 8" /></>)
 export const PeopleIcon = icon(<><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M15.5 6a3 3 0 0 1 0 5.5M17 14a5.5 5.5 0 0 1 3.5 5" /></>)
+export const PersonIcon = icon(<><circle cx="12" cy="8.5" r="3.6" /><path d="M5 20a7 7 0 0 1 14 0" /></>)
 export const TagIcon = icon(<><path d="M4 4h8l8 8-8 8-8-8z" /><circle cx="8.5" cy="8.5" r="1.2" /></>)
 export const StoreIcon = icon(<><path d="M4 9l1.5-5h13L20 9M5 11v9h14v-9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9" /></>)
 export const SignOutIcon = icon(<path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9" />)

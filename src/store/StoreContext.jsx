@@ -1,9 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { trackAddToCart } from '../lib/pixel.js'
+import { useAccount } from './AccountContext.jsx'
 import { inStock, photoOf, useCatalog } from './CatalogContext.jsx'
 
 // Cart and wishlist live in the visitor's browser, as option ids (a design in one glass). Checkout
-// sends the cart's ids and quantities to the server, which prices them itself.
+// sends the cart's ids and quantities to the server, which prices them itself. A logged-in customer's
+// wishlist is also kept with their account.
 const KEY = 'g-square:store:v1'
 const ORDERS_KEY = 'g-square:orders:v1'
 export const MAX_QTY = 20
@@ -53,6 +55,7 @@ export function StoreProvider({ children }) {
   const { ready, failed, byVariant } = useCatalog()
   const [state, setState] = useState(load)
   const [cartOpen, setCartOpen] = useState(false)
+  const { customer, saveWish } = useAccount()
 
   useEffect(() => {
     try {
@@ -68,6 +71,14 @@ export function StoreProvider({ children }) {
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
+
+  // Logging in shows the account's wishlist; logging out takes it off this browser.
+  const was = useRef(null)
+  useEffect(() => {
+    if (customer && was.current !== customer.email) setState((s) => ({ ...s, wishlist: customer.wishlist }))
+    if (!customer && was.current) setState((s) => ({ ...s, wishlist: [] }))
+    was.current = customer?.email ?? null
+  }, [customer])
 
   // Drop anything the shop no longer has, but only once it has loaded, so a slow connection never
   // empties the cart.
@@ -108,9 +119,14 @@ export function StoreProvider({ children }) {
   const openCart = useCallback(() => setCartOpen(true), [])
   const closeCart = useCallback(() => setCartOpen(false), [])
 
-  const toggleWish = useCallback((variantId) => {
-    setState((s) => ({ ...s, wishlist: s.wishlist.includes(variantId) ? s.wishlist.filter((id) => id !== variantId) : [variantId, ...s.wishlist] }))
-  }, [])
+  const toggleWish = useCallback(
+    (variantId) => {
+      const on = !state.wishlist.includes(variantId)
+      setState((s) => ({ ...s, wishlist: [...(on ? [variantId] : []), ...s.wishlist.filter((id) => id !== variantId)] }))
+      if (customer) saveWish(variantId, on)
+    },
+    [state.wishlist, customer, saveWish],
+  )
 
   const value = useMemo(() => {
     const lines = state.cart.flatMap((l) => {
@@ -126,6 +142,7 @@ export function StoreProvider({ children }) {
       count: (ready ? lines : state.cart).reduce((n, l) => n + l.qty, 0),
       subtotal: lines.reduce((n, l) => n + l.qty * l.price, 0),
       wishlist: state.wishlist.map((id) => byVariant.get(id)).filter(Boolean),
+      wishIds: state.wishlist,
       isWished: (variantId) => state.wishlist.includes(variantId),
       addToCart,
       setQty,

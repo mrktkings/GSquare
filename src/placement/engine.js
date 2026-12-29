@@ -2,18 +2,25 @@
 // also shows one light by itself, to turn all the way round.
 //
 // The room is a full-screen picture whose brightness is worked out per pixel from the "room light"
-// setting plus whatever each light throws on the wall around it. The lights are solid 3D models
-// (lamp.js), so they look right from any angle and when a phone looks around.
+// setting plus whatever each light throws on the wall or ceiling around it. The lights are solid 3D
+// models (lamp.js). With a live camera each one is fixed to a spot in the room (live.js finds out where
+// that is in every picture), so you can walk around it, look away and come back. In a still picture it
+// stands as the room's straight edges say it should (upright.js).
+//
+// The camera always sits in the middle, looking along -z. It's the lights that move.
 import {
-  CanvasTexture, Color, Euler, LinearFilter, MathUtils, Mesh, NoColorSpace, PerspectiveCamera, PlaneGeometry,
-  PMREMGenerator, Quaternion, Scene, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, VideoTexture, WebGLRenderer,
+  CanvasTexture, Color, LinearFilter, MathUtils, Matrix4, Mesh, NoColorSpace, PerspectiveCamera, PlaneGeometry,
+  PMREMGenerator, Quaternion, Scene, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three'
 import { COLOUR, Lamp, loadLamp, plainWall, sortGlass, surroundings } from './lamp.js'
+import { Live } from './live.js'
+import { edges, planes, stand, upright, wallAt } from './upright.js'
 
 const MAX_BULBS = 30
 export const MAX_LAMPS = 6
 const DISTANCE = 2.4 // how far away a newly placed light is taken to be, in metres
-const FOV = 60 // of the picture's longer side; close to a phone's main camera
+const FOV = 60 // of a photo's longer side; close to a phone's main camera
+const APPEAR = 220 // milliseconds for a light to fade in, or out when its place is lost
 const SOLO_FOV = 24
 const KEEP = 8 // models kept ready once they have been seen
 const PICTURE = '#e9e4d9' // behind the little pictures on the angle buttons
@@ -31,10 +38,23 @@ const wallShader = {
     uniform int bulbs;
     uniform vec4 bulb[${MAX_BULBS}];      // position seen from the camera, and strength
     uniform vec4 bulbColour[${MAX_BULBS}]; // and whether the glass is open at the top
-    uniform vec4 wall[${MAX_BULBS}];      // the wall behind that light: normal, and distance along it
+    uniform vec4 wall[${MAX_BULBS}];      // the wall or ceiling that light is on: normal, and distance along it
+    uniform vec4 back[${MAX_BULBS}];      // a wall some way behind a chandelier, or nothing
     uniform vec3 up[${MAX_BULBS}];        // which way that light stands
     varying vec2 vUv;
     ${COLOUR}
+    // Light from bulb i on a surface.
+    float falls(int i, vec3 n, vec3 spot) {
+      vec3 gap = bulb[i].xyz - spot;
+      float d2 = dot(gap, gap);
+      float d = sqrt(d2);
+      float lean = max(dot(gap, n), 0.0) / d;
+      // An open glass throws more light up; the brass cup underneath holds some back.
+      float high = dot(gap, up[i]) / -d;
+      float throwUp = mix(1.0, 0.72 + 0.62 * smoothstep(-0.2, 0.95, high) - 0.42 * smoothstep(0.55, 0.98, -high), bulbColour[i].w);
+      // A soft floor stops the light ending abruptly on other surfaces.
+      return lean * throwUp * 0.035 / (d2 + 0.016) + 0.012 / (d2 + 0.5);
+    }
     void main() {
       vec2 at = (vUv - 0.5) * cover + 0.5;
       vec3 surface = toLinear(texture2D(room, at).rgb);
@@ -44,19 +64,15 @@ const wallShader = {
       vec3 light = mix(vec3(0.55, 0.72, 1.0), vec3(1.0), ambient) * ambient;
       for (int i = 0; i < ${MAX_BULBS}; i++) {
         if (i >= bulbs) break;
-        // Where this pixel is on the light's wall, and so how far it is from the bulb.
-        vec3 n = wall[i].xyz;
-        float facing = dot(n, ray);
-        vec3 spot = ray * (wall[i].w / min(facing, -0.05));
-        vec3 gap = bulb[i].xyz - spot;
-        float d2 = dot(gap, gap);
-        float d = sqrt(d2);
-        float lean = max(dot(gap, n), 0.0) / d;
-        // An open glass throws more light up; the brass cup underneath holds some back.
-        float high = dot(gap, up[i]) / -d;
-        float throwUp = mix(1.0, 0.72 + 0.62 * smoothstep(-0.2, 0.95, high) - 0.42 * smoothstep(0.55, 0.98, -high), bulbColour[i].w);
-        // A soft floor stops the light ending abruptly on other surfaces.
-        light += bulbColour[i].rgb * bulb[i].w * (lean * throwUp * 0.035 / (d2 + 0.016) + 0.012 / (d2 + 0.5));
+        // Where this pixel is on the light's own wall, and so how far it is from the bulb.
+        float far = wall[i].w / min(dot(wall[i].xyz, ray), -0.05);
+        float got = falls(i, wall[i].xyz, ray * far);
+        if (back[i].w != 0.0) {
+          // Whichever the eye meets first: the ceiling, or the wall behind.
+          float then = back[i].w / min(dot(back[i].xyz, ray), -0.05);
+          got = mix(got, falls(i, back[i].xyz, ray * then), smoothstep(-0.22, 0.22, (far - then) / (far + then)));
+        }
+        light += bulbColour[i].rgb * bulb[i].w * got;
       }
       gl_FragColor = vec4(toScreen(surface * light), 1.0);
     }
@@ -76,15 +92,23 @@ const X = new Vector3(1, 0, 0)
 const Y = new Vector3(0, 1, 0)
 const rad = MathUtils.degToRad
 const turned = (yaw, pitch) => new Quaternion().setFromAxisAngle(X, rad(pitch)).multiply(new Quaternion().setFromAxisAngle(Y, rad(yaw)))
+const STILL = Math.tan(rad(FOV / 2))
+/** A light's own right, up and out, given with y down and z forward, as a turn of its model. */
+const standing = (right, up, out) => {
+  const v = ([x, y, z]) => new Vector3(x, -y, -z)
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(v(right), v(up), v(out)))
+}
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export class Engine {
   /** @param {HTMLCanvasElement} canvas @param {(state: object) => void} onChange lights were added, changed or picked
-   *  @param {(box: number[] | null) => void} onDraw each frame, with the picked light's outline */
-  constructor(canvas, onChange, onDraw) {
+   *  @param {(box: number[] | null, way: number | null) => void} onDraw each frame, with the picked light's outline,
+   *  or if it's out of the picture, which way it is @param {(state: string) => void} onFollow how well the live camera holds on */
+  constructor(canvas, onChange, onDraw, onFollow = () => {}) {
     this.canvas = canvas
     this.onChange = onChange
     this.onDraw = onDraw
+    this.onFollow = onFollow
     this.renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = SRGBColorSpace
     this.renderer.autoClear = false
@@ -100,13 +124,14 @@ export class Engine {
         bulb: { value: Array.from({ length: MAX_BULBS }, () => new Vector4()) },
         bulbColour: { value: Array.from({ length: MAX_BULBS }, () => new Vector4()) },
         wall: { value: Array.from({ length: MAX_BULBS }, () => new Vector4(0, 0, 1, 1)) },
+        back: { value: Array.from({ length: MAX_BULBS }, () => new Vector4()) },
         up: { value: Array.from({ length: MAX_BULBS }, () => new Vector3(0, 1, 0)) },
       },
     })
     this.backdrop = new Scene()
     this.backdrop.add(new Mesh(new PlaneGeometry(2, 2), this.wall))
     // Two views share the canvas: the room, and one light by itself in front of a plain wall.
-    const view = (fov) => ({ scene: new Scene(), camera: new PerspectiveCamera(fov, 1, 0.05, 50), picture: null, cover: [1, 1], reflected: null })
+    const view = (fov) => ({ scene: new Scene(), camera: new PerspectiveCamera(fov, 1, 0.05, 50), picture: null, shape: null, cover: [1, 1], reflected: null })
     this.room = view(FOV)
     this.solo = { ...view(SOLO_FOV), lamp: null, yaw: 0, pitch: 0, zoom: 1 }
     this.showing = this.room
@@ -118,10 +143,13 @@ export class Engine {
     this.wallTurn = 0 // the angle of the wall in the picture
     this.picked = null
     this.source = null
-    this.moving = false // true while the picture itself changes every frame
-    this.sensor = null
-    this.heading = new Quaternion()
+    this.live = null // the camera, while it's on
+    this.tan = STILL // half of the picture's longer side, a metre away
+    this.edges = [] // straight edges in a still picture
+    this.up = null // which way is up in it, if that's known
+    this.straight = false // one of our own photos, taken level
     this.nextId = 1
+    this.calls = 0
     this.frame = this.frame.bind(this)
     this.paint(this.solo, plainWall())
     this.resizer = new ResizeObserver(() => this.resize())
@@ -133,12 +161,12 @@ export class Engine {
     this.dead = true
     cancelAnimationFrame(this.request)
     this.resizer.disconnect()
-    this.stopSensor()
+    this.live?.dispose()
     for (const lamp of [...this.lamps, this.solo.lamp]) lamp?.dispose()
     this.lamps = []
     for (const asset of this.assets.values()) asset.then?.((a) => a.dispose(), () => {})
     this.assets.clear()
-    for (const v of [this.room, this.solo]) { v.picture?.dispose(); v.reflected?.dispose() }
+    for (const v of [this.room, this.solo]) { if (v.own) v.picture?.dispose(); v.reflected?.dispose() }
     this.mirror.dispose()
     this.wall.dispose()
     this.renderer.dispose()
@@ -147,13 +175,14 @@ export class Engine {
   // ---- the room ----
 
   /** Gives a view its picture, and its lights something to reflect. */
-  paint(view, source, live = false) {
-    view.picture?.dispose()
-    const t = live ? new VideoTexture(source) : new CanvasTexture(source)
+  paint(view, source) {
+    if (view.own) view.picture?.dispose()
+    const t = new CanvasTexture(source)
     t.colorSpace = NoColorSpace // the shader converts it
     t.minFilter = LinearFilter
     t.generateMipmaps = false
     view.picture = t
+    view.own = true
     this.reflect(view, source)
   }
 
@@ -165,99 +194,164 @@ export class Engine {
     view.at = performance.now()
   }
 
-  /** @param {HTMLVideoElement | HTMLImageElement | HTMLCanvasElement} source @param {{ live?: boolean, turn?: number }} settings */
-  setRoom(source, { live = false, turn = 0 } = {}) {
+  /** Shows a still picture of a room. @param {HTMLCanvasElement} source
+   *  @param {{ turn?: number, straight?: boolean }} about the angle of its wall, if known, and whether it was taken level */
+  setRoom(source, { turn = 0, straight = false } = {}) {
+    this.closeCamera()
     this.wallTurn = turn
+    this.tan = STILL
+    this.up = null
+    this.straight = straight
+    this.edges = straight ? [] : this.straightEdges(source)
+    this.show(source)
     // Lights carried over from another room stand straight in this one.
-    for (const l of this.lamps) this.level(l)
-    this.show(source, live)
+    for (const l of this.lamps) { Object.assign(l, { near: 1, grow: 1, shows: 1 }); l.group.position.z = -DISTANCE; this.level(l) }
   }
 
-  show(source, live) {
+  show(source) {
     this.source = source
-    this.moving = live
-    this.paint(this.room, source, live)
+    this.room.shape = [source.width, source.height]
+    this.paint(this.room, source)
     this.resize()
   }
 
+  /** The straight edges in a still picture, to tell what's upright and level in it. */
+  straightEdges(source) {
+    const k = 320 / Math.max(source.width, source.height)
+    const w = Math.round(source.width * k), h = Math.round(source.height * k)
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true })
+    c.imageSmoothingQuality = 'high'
+    c.drawImage(source, 0, 0, w, h)
+    const { data } = c.getImageData(0, 0, w, h)
+    const d = new Float32Array(w * h)
+    for (let i = 0; i < d.length; i++) d[i] = data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11
+    return planes(edges({ w, h, d }, 1.5), { focal: 160 / this.tan, cx: (w - 1) / 2, cy: (h - 1) / 2 })
+  }
+
+  // ---- the live camera ----
+
+  /** Gets everything ready to follow the camera. Call it straight from a tap: iPhones insist on that for their motion sensor. */
+  openCamera() {
+    this.live ??= new Live(this.renderer, () => { if (this.showing === this.room) this.draw() })
+    return this.live.sense()
+  }
+
+  /** @param {HTMLVideoElement} video already playing */
+  follow(video) {
+    this.wallTurn = 0
+    this.straight = false
+    this.edges = []
+    this.up = null
+    this.source = video
+    this.room.shape = [video.videoWidth, video.videoHeight]
+    this.reflect(this.room, video)
+    this.live.start(video)
+    this.resize()
+    for (const l of this.lamps) { l.near = l.grow = 1; l.group.position.z = -DISTANCE; this.level(l); this.hang(l) }
+  }
+
+  closeCamera() {
+    if (!this.live) return
+    this.live.dispose()
+    this.live = null
+    this.room.picture = null
+    this.said = this.mood = 'off'
+    this.onFollow('off')
+  }
+
   /** Keeps the current camera picture as a still, so it can be worked on without holding the phone up. */
-  freeze() {
-    const v = this.source
-    const copy = document.createElement('canvas')
-    copy.width = v.videoWidth
-    copy.height = v.videoHeight
-    copy.getContext('2d').drawImage(v, 0, 0)
-    this.stopSensor()
-    this.show(copy, false)
+  async freeze() {
+    const { still, ...seen } = await this.live.still()
+    if (this.dead || !this.live) return
+    this.arrive(seen)
+    const [held] = this.lamps.filter((l) => l.shows)
+    // Which way is up: as the phone says, or as the light already hangs.
+    this.up = seen.up ?? (held && new Vector3(0, 1, 0).applyQuaternion(held.base).multiply(new Vector3(1, -1, -1)).toArray())
+    this.closeCamera()
+    this.edges = this.straightEdges(still)
+    this.show(still)
+  }
+
+  /** Puts every light where the tracker found it in the newest picture. */
+  arrive({ picture, across, tan, up, lights, state, grip, dark }) {
+    const { room } = this
+    room.picture = picture
+    room.own = false
+    this.up = up
+    if (across[0] / across[1] !== room.shape[0] / room.shape[1] || Math.abs(tan / this.tan - 1) > 2e-4) {
+      room.shape = across
+      this.tan = tan
+      this.aim()
+    }
+    for (const lamp of this.lamps) {
+      if (state === 'none') { lamp.shows = 1; continue } // nobody to say where, so it stays where it is on screen
+      if (lamp.run !== this.live.run) this.hang(lamp)
+      const seen = lights.get(lamp.id)
+      if (!seen || seen.call !== lamp.call) continue // on its way there
+      const [x, y, z] = seen.at
+      lamp.group.position.set(x, -y, -z).multiplyScalar(lamp.near)
+      lamp.base.copy(standing(...seen.stand))
+      lamp.grow = seen.grow
+      lamp.shows = seen.sure ? 1 : 0
+      this.shape(lamp)
+    }
+    const hung = [...lights.values()]
+    const lost = hung.length > 0 && !hung.some((l) => l.sure)
+    // A bare wall gives nothing to hold on to, but a phone's sensor makes up for that.
+    const loose = grip < 25 && !(up && hung.length)
+    this.feel(state === 'none' ? 'off' : dark && grip < 40 ? 'dark' : lost ? 'lost' : loose || hung.some((l) => l.waiting) ? 'plain' : 'held')
+  }
+
+  /** Says how well the camera holds on, once that has lasted a moment. */
+  feel(mood) {
+    const now = performance.now()
+    if (mood !== this.mood) { this.mood = mood; this.moodAt = now }
+    if (mood === this.said || now - this.moodAt < (mood === 'held' ? 250 : 700)) return
+    this.said = mood
+    this.onFollow(mood)
+  }
+
+  /** Fixes a light to the room, at the place it has on screen now. */
+  hang(lamp) {
+    lamp.call = ++this.calls
+    if (!this.live?.video) return
+    lamp.run = this.live.run
+    lamp.near = -lamp.group.position.z / DISTANCE
+    const [x, y] = this.where(lamp)
+    const { cover } = this.room
+    this.live.hang(lamp.id, lamp.call, (x - 0.5) * cover[0] + 0.5, (y - 0.5) * cover[1] + 0.5, lamp.spec.hang)
   }
 
   resize() {
     if (this.dead) return
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement
     if (!w || !h) return
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    const sharp = Math.min(window.devicePixelRatio || 1, 2)
+    // A light drawn finer than the camera's own picture would look stuck on.
+    const [pw, ph] = this.live && this.source ? [this.source.videoWidth, this.source.videoHeight] : [Infinity, Infinity]
+    this.renderer.setPixelRatio(Math.min(sharp, Math.max(0.75, 1.15 * Math.min(pw / w, ph / h))))
     this.renderer.setSize(w, h, false)
-    const s = this.source
-    const sw = s?.videoWidth || s?.naturalWidth || s?.width || w
-    const sh = s?.videoHeight || s?.naturalHeight || s?.height || h
+    this.aim()
+    this.draw()
+  }
+
+  /** Makes both cameras fit the screen, and the room's see what the picture shows. */
+  aim() {
+    const { clientWidth: w, clientHeight: h } = this.canvas.parentElement
     const screen = w / h
+    const [sw, sh] = this.room.shape ?? [w, h]
     const picture = sw / sh
     this.room.cover = screen > picture ? [1, picture / screen] : [screen / picture, 1]
-    // The picture's longer side spans FOV; cropping it to the screen narrows that.
-    const half = Math.tan(rad(FOV / 2))
-    const up = (picture > 1 ? half / picture : half) * this.room.cover[1]
+    // Cropping the picture to the screen narrows what is seen.
+    const up = (picture > 1 ? this.tan / picture : this.tan) * this.room.cover[1]
     this.room.camera.fov = MathUtils.radToDeg(Math.atan(up) * 2)
     this.solo.camera.fov = SOLO_FOV
     for (const { camera } of [this.room, this.solo]) { camera.aspect = screen; camera.updateProjectionMatrix() }
-    this.draw()
   }
 
   set(settings) {
     Object.assign(this, settings)
     this.draw()
-  }
-
-  // ---- looking around with a phone ----
-
-  /** Follows the phone's rotation so lights stay on the wall as you look around. Needs a tap on iPhones. */
-  async startSensor() {
-    const E = window.DeviceOrientationEvent
-    if (!E || this.sensor) return false
-    if (E.requestPermission) {
-      try { if ((await E.requestPermission()) !== 'granted') return false } catch { return false }
-    }
-    const euler = new Euler()
-    const flip = new Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2)
-    const turn = new Quaternion()
-    const z = new Vector3(0, 0, 1)
-    const goal = new Quaternion()
-    this.sensor = (e) => {
-      if (e.alpha == null) return
-      const screen = rad(window.screen.orientation?.angle ?? window.orientation ?? 0)
-      goal.setFromEuler(euler.set(rad(e.beta), rad(e.alpha), -rad(e.gamma), 'YXZ')).multiply(flip).multiply(turn.setFromAxisAngle(z, -screen))
-      if (!this.tracking) {
-        // First reading: carry over anything placed before it arrived.
-        this.tracking = true
-        for (const l of this.lamps) { l.group.position.applyQuaternion(goal); l.base.premultiply(goal); this.level(l) }
-        this.heading.copy(goal)
-      }
-      this.heading.slerp(goal, 0.5) // takes the shake out
-      this.room.camera.quaternion.copy(this.heading)
-      this.draw()
-    }
-    window.addEventListener('deviceorientation', this.sensor)
-    return true
-  }
-
-  stopSensor() {
-    if (this.sensor) window.removeEventListener('deviceorientation', this.sensor)
-    // Keep each light where it is on screen, now that the view no longer turns.
-    const turn = this.heading.clone().invert()
-    for (const l of this.lamps) { l.group.position.applyQuaternion(turn); l.base.premultiply(turn); this.shape(l) }
-    this.sensor = null
-    this.tracking = false
-    this.heading.identity()
-    this.room.camera.quaternion.identity()
   }
 
   // ---- lights ----
@@ -266,7 +360,7 @@ export class Engine {
   async load(spec) {
     let asset = this.assets.get(spec.key)
     this.assets.delete(spec.key)
-    asset ??= loadLamp(spec, this.renderer).catch((error) => { this.assets.delete(spec.key); throw error })
+    asset ??= loadLamp(spec, this.renderer, () => !this.dead).catch((error) => { this.assets.delete(spec.key); throw error })
     this.assets.set(spec.key, asset) // last in line again
     const done = await asset
     if (this.dead) done.dispose()
@@ -284,10 +378,15 @@ export class Engine {
     const asset = await this.load(spec)
     if (this.dead || this.lamps.length >= MAX_LAMPS) return null
     const lamp = new Lamp(asset, spec)
-    Object.assign(lamp, { id: this.nextId++, size, yaw, pitch, base: new Quaternion(), shown: { yaw, pitch } })
+    // near: how close it was when it was put there. grow: makes up for a better idea of the camera's
+    // angle. shows: 1 while its place is known, and fade follows that gently.
+    Object.assign(lamp, { id: this.nextId++, size, yaw, pitch, base: new Quaternion(), shown: { yaw, pitch }, near: 1, grow: 1, shows: this.live ? 0 : 1, fade: 0 })
     this.room.scene.add(lamp.group)
     this.lamps.push(lamp)
+    lamp.group.position.z = -DISTANCE
     this.put(lamp, x, y)
+    this.level(lamp)
+    this.hang(lamp)
     this.pick(lamp.id)
     return lamp.id
   }
@@ -298,13 +397,17 @@ export class Engine {
     const old = this.find(id)
     if (this.dead || !old) return
     const lamp = new Lamp(asset, spec)
-    const { size, yaw, pitch, base, shown } = old
-    Object.assign(lamp, { id, size, yaw, pitch, base, shown })
-    if (old.spec.hang !== spec.hang) Object.assign(lamp, { size: spec.start, yaw: 0, pitch: 0, shown: { yaw: 0, pitch: 0 } })
+    const { size, yaw, pitch, base, shown, near, grow, shows, fade, call, run } = old
+    Object.assign(lamp, { id, size, yaw, pitch, base, shown, near, grow, shows, fade, call, run })
     lamp.group.position.copy(old.group.position)
     this.room.scene.add(lamp.group)
     this.lamps[this.lamps.indexOf(old)] = lamp
     old.dispose()
+    if (old.spec.hang !== spec.hang) {
+      Object.assign(lamp, { size: spec.start, yaw: 0, pitch: 0, shown: { yaw: 0, pitch: 0 } })
+      this.level(lamp)
+      if (shows) this.hang(lamp)
+    }
     this.shape(lamp)
     this.pick(id)
   }
@@ -312,25 +415,31 @@ export class Engine {
   find(id) { return this.lamps.find((l) => l.id === id) }
 
   shape(lamp) {
-    lamp.group.scale.setScalar(lamp.size)
+    lamp.group.scale.setScalar(lamp.size * lamp.grow)
     lamp.group.quaternion.copy(lamp.base).multiply(turned(lamp.shown.yaw + (lamp.spec.hang === 'wall' ? this.wallTurn : 0), lamp.shown.pitch))
   }
 
-  /** Stands a light upright on a wall that faces the camera's current direction. In a still picture it
-   *  is only turned part of the way: near the edge you'd see it from the side, but "Straight" should
-   *  look straight. */
+  /** Stands a light upright on the wall or ceiling at its place, as far as the picture tells. */
   level(lamp) {
-    const away = lamp.group.position
-    lamp.base.setFromAxisAngle(Y, Math.atan2(-away.x, -away.z) * (this.tracking ? 1 : 0.65))
+    const { x, y, z } = lamp.group.position
+    if (this.straight) {
+      // Near the edge you'd see it from the side, but "Straight" should look straight, so it's only turned part of the way.
+      lamp.base.setFromAxisAngle(Y, Math.atan2(-x, -z) * 0.65)
+    } else {
+      const ray = [x, -y, -z], { hang } = lamp.spec
+      const { up, wall } = this.up ? { up: this.up, wall: hang === 'wall' ? wallAt(this.edges, this.up, ray) : null } : upright(this.edges, ray, hang)
+      const s = stand(up, wall, [ray[0] * 0.65, ray[1], ray[2]])
+      lamp.base.copy(standing(...[0, 1, 2].map((k) => [s[k], s[3 + k], s[6 + k]])))
+    }
     this.shape(lamp)
   }
 
+  /** Moves a light to a point on screen, as far away as it was. */
   put(lamp, x, y) {
     const { camera } = this.room
     const up = Math.tan(rad(camera.fov / 2))
-    const ray = new Vector3((x * 2 - 1) * up * camera.aspect, (1 - y * 2) * up, -1)
-    lamp.group.position.copy(ray).multiplyScalar(DISTANCE).applyQuaternion(camera.quaternion)
-    this.level(lamp)
+    const away = Math.max(0.3, -lamp.group.position.z)
+    lamp.group.position.set((x * 2 - 1) * up * camera.aspect, (1 - y * 2) * up, -1).multiplyScalar(away)
     this.draw()
   }
 
@@ -342,9 +451,22 @@ export class Engine {
 
   camera() { this.room.camera.updateMatrixWorld(); return this.room.camera }
 
-  move(id, x, y) {
+  /** Moves a light. While it's `held` by a finger it stays on the screen; when let go it stays in the room. */
+  move(id, x, y, held = false) {
     const lamp = this.find(id)
-    if (lamp) this.put(lamp, MathUtils.clamp(x, 0.01, 0.99), MathUtils.clamp(y, 0.01, 0.99))
+    if (!lamp) return
+    if (!lamp.shows) { lamp.group.position.z = -DISTANCE; lamp.shows = 1 } // brought back to where you're looking
+    this.put(lamp, MathUtils.clamp(x, 0.01, 0.99), MathUtils.clamp(y, 0.01, 0.99))
+    if (held) lamp.call = ++this.calls // answers from before don't count any more
+    else this.letGo(id)
+  }
+
+  letGo(id) {
+    const lamp = this.find(id)
+    if (!lamp) return
+    if (this.live) this.hang(lamp)
+    else this.level(lamp)
+    this.draw()
   }
 
   change(id, { size, yaw, pitch }) {
@@ -368,6 +490,7 @@ export class Engine {
     const lamp = this.find(id)
     if (!lamp) return
     lamp.dispose()
+    this.live?.drop(id)
     this.lamps = this.lamps.filter((l) => l !== lamp)
     if (this.picked === id) this.picked = this.lamps.at(-1)?.id ?? null
     this.tell()
@@ -381,8 +504,9 @@ export class Engine {
     })
   }
 
-  /** A light's outline on screen, as fractions: left, top, right, bottom. */
+  /** A light's outline on screen, as fractions: left, top, right, bottom. Null when it isn't in the picture. */
   box(lamp) {
+    if (!lamp.shows || lamp.group.position.z > -0.15) return null
     lamp.group.updateMatrixWorld()
     const cam = this.camera()
     let l = 1e9, t = 1e9, r = -1e9, b = -1e9
@@ -392,15 +516,23 @@ export class Engine {
       l = Math.min(l, (p.x + 1) / 2); r = Math.max(r, (p.x + 1) / 2)
       t = Math.min(t, (1 - p.y) / 2); b = Math.max(b, (1 - p.y) / 2)
     }
-    return [l, t, r, b]
+    return r > 0 && l < 1 && b > 0 && t < 1 ? [l, t, r, b] : null
+  }
+
+  /** Which way to turn the camera to find a light that's out of the picture, as an angle on screen: 0 is
+   *  right, 90 is down. Null if it's in the picture, or its place isn't known. */
+  way(lamp) {
+    if (!this.live || !lamp.shows || this.box(lamp)) return null
+    const { x, y } = lamp.group.position
+    return MathUtils.radToDeg(Math.atan2(-y, x))
   }
 
   /** The light under a point on screen, the chosen one first. */
   at(x, y) {
     const pad = 12 / this.canvas.clientWidth
     const inside = (lamp) => {
-      const [l, t, r, b] = this.box(lamp)
-      return x > l - pad && x < r + pad && y > t - pad && y < b + pad
+      const box = this.box(lamp)
+      return box && x > box[0] - pad && x < box[2] + pad && y > box[1] - pad && y < box[3] + pad
     }
     return [...this.lamps].sort((a, b) => (b.id === this.picked) - (a.id === this.picked)).find(inside)?.id ?? null
   }
@@ -492,9 +624,12 @@ export class Engine {
     const share = still() ? 1 : 1 - Math.exp(-Math.min(now - (this.last ?? now) || 16, 50) / 70)
     this.last = now
     let turning = false
-    for (const lamp of this.showing === this.solo ? [this.solo.lamp] : this.lamps) {
+    const inRoom = this.showing === this.room
+    const seen = inRoom && this.live?.take()
+    if (seen) this.arrive(seen)
+    for (const lamp of inRoom ? this.lamps : [this.solo.lamp]) {
       if (!lamp) continue
-      const goal = lamp === this.solo.lamp ? this.solo : lamp
+      const goal = inRoom ? lamp : this.solo
       const { shown } = lamp
       for (const k of ['yaw', 'pitch']) {
         const gap = goal[k] - shown[k]
@@ -502,14 +637,21 @@ export class Engine {
         shown[k] = Math.abs(gap) < 0.1 ? goal[k] : shown[k] + gap * share
         turning = true
       }
-      if (lamp !== this.solo.lamp) this.shape(lamp)
+      if (!inRoom) continue
+      if (lamp.fade !== lamp.shows) {
+        const step = still() ? 1 : Math.min(now - (this.before ?? now) || 16, 50) / APPEAR
+        lamp.fade = lamp.shows > lamp.fade ? Math.min(1, lamp.fade + step) : Math.max(0, lamp.fade - step)
+        turning = true
+      }
+      this.shape(lamp)
     }
-    if (this.moving && this.showing === this.room && now - this.room.at > 4000) this.reflect(this.room, this.source)
+    if (this.live?.video && inRoom && now - this.room.at > 4000) this.reflect(this.room, this.source)
     this.render()
     const lamp = this.find(this.picked)
-    this.onDraw(lamp ? this.box(lamp) : null)
-    if (turning || (this.moving && this.showing === this.room)) this.draw()
+    this.onDraw(lamp ? this.box(lamp) : null, lamp ? this.way(lamp) : null)
+    if (turning) this.draw()
     else this.last = undefined
+    this.before = turning ? now : undefined
   }
 
   render() {
@@ -525,20 +667,24 @@ export class Engine {
     const reach = power * MathUtils.lerp(1.5, 0.75, ambient)
     let n = 0
     for (const lamp of lamps) {
-      const { normal, up, wall, facing, bulbs, colour, share, scale } = lamp.light(camera, { ambient, power, tint })
+      const fade = view === this.solo ? 1 : lamp.fade
+      lamp.group.visible = fade > 0
+      if (!fade) continue
+      const { normal, up, wall, back, facing, bulbs, colour, share, scale } = lamp.light(camera, { ambient, power, tint, fade })
       // Seen from behind, the wall isn't there to be lit.
-      const seen = lamp.spec.hang === 'ceiling' ? 1 : MathUtils.smoothstep(-facing, 0, 0.22)
+      const seen = fade * MathUtils.smoothstep(-facing, 0, 0.22)
       for (const b of bulbs) {
         if (n >= MAX_BULBS) break
         // Light spreads in proportion to the lamp, so resizing a lamp resizes its pool of light.
         u.bulb.value[n].set(b.x, b.y, b.z, reach * share * scale * scale * 3.4 * seen)
         u.bulbColour.value[n].set(colour.x, colour.y, colour.z, lamp.spec.open ? 1 : 0)
         u.wall.value[n].set(normal.x, normal.y, normal.z, wall)
+        u.back.value[n].copy(back)
         u.up.value[n].copy(up)
         n++
       }
     }
-    sortGlass(lamps)
+    sortGlass(lamps.filter((l) => l.group.visible))
     const half = Math.tan(rad(camera.fov / 2))
     u.view.value.set(half * camera.aspect, half)
     u.cover.value.set(...view.cover)

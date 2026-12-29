@@ -17,7 +17,7 @@ export default function Custom() {
     <div className="project">
       <div className="wrap page-head">
         <h1>Made to your measurements</h1>
-        <p>A longer chain, a wider arm, another finish, forty sconces for a corridor. Tell us what you need and we’ll reply within one business day with questions, drawings or a price.</p>
+        <p>Tell us what you need. We reply within one business day.</p>
       </div>
       <div className="wrap project__photos">
         <Photo src={shot('patra-double-sconce/opal-cone-bathroom')} alt="Two double sconces either side of a bathroom mirror" sizes="(max-width: 700px) 100vw, 40vw" eager />
@@ -29,13 +29,13 @@ export default function Custom() {
         <aside>
           <h2>How it works</h2>
           <ol>
-            <li>You send the idea, with a drawing or photo if you have one.</li>
-            <li>We confirm the size, finish and glass, and send a price.</li>
-            <li>You approve the drawing. Then we make it.</li>
-            <li>We ship it to you, with tracking.</li>
+            <li>You send the idea.</li>
+            <li>We send a price.</li>
+            <li>You approve the drawing.</li>
+            <li>We make it and ship it.</li>
           </ol>
           <h2>For the trade</h2>
-          <p>Designers, architects, hotels and restaurants: add your company name in the form and we’ll set up trade terms with you.</p>
+          <p>Choose “A trade project” in the form and we’ll set up trade terms.</p>
         </aside>
       </div>
     </div>
@@ -126,7 +126,7 @@ function ProjectForm() {
           A trade project
         </button>
       </div>
-      <Field label="What would you like us to make?" name="message" as="textarea" rows={5} maxLength={4000} problem={problems.message} hint="If it’s based on a light in the shop, name it." />
+      <Field label="What would you like us to make?" name="message" as="textarea" rows={5} maxLength={4000} problem={problems.message} hint="Based on a light in the shop? Name it." />
       <div className="field">
         <span className="field__label" id="photos-label">
           Drawings or photos <span className="soft">(optional, up to {MAX_PHOTOS})</span>
@@ -154,19 +154,28 @@ function ProjectForm() {
           </p>
         )}
       </div>
-      <div className="pairs">
-        <Field label="Room" name="room" maxLength={200} optional />
-        <Field label="How many" name="howMany" maxLength={200} optional />
-        <Field label="Finish" name="finish" as="select" optional>
-          <option value="">Not sure yet</option>
-          <option>Antique brass</option>
-          <option>Satin brass</option>
-          <option>Polished brass</option>
-          <option>Other</option>
-        </Field>
-        <Field label="Size" name="size" maxLength={200} placeholder="e.g. 36 in wide" optional />
-        <Field label="Needed by" name="neededBy" maxLength={200} optional />
-        <Field label="Budget" name="budget" maxLength={200} optional />
+      <div className="folds">
+        <details>
+          <summary>
+            <span>
+              Size, finish and budget <span className="soft">(optional)</span>
+            </span>
+          </summary>
+          <div className="pairs">
+            <Field label="Room" name="room" maxLength={200} optional />
+            <Field label="How many" name="howMany" maxLength={200} optional />
+            <Field label="Finish" name="finish" as="select" optional>
+              <option value="">Not sure yet</option>
+              <option>Antique brass</option>
+              <option>Satin brass</option>
+              <option>Polished brass</option>
+              <option>Other</option>
+            </Field>
+            <Field label="Size" name="size" maxLength={200} placeholder="e.g. 36 in wide" optional />
+            <Field label="Needed by" name="neededBy" maxLength={200} optional />
+            <Field label="Budget" name="budget" maxLength={200} optional />
+          </div>
+        </details>
       </div>
       <div className="pairs">
         <Field label="Name" name="name" autoComplete="name" maxLength={120} problem={problems.name} />

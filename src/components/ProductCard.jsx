@@ -23,7 +23,6 @@ export default function ProductCard({ product, only, room, scene, sizes }) {
   const photos = photosOf(product, variant)
   const first = room ? photoOf(product, variant, room) : scene ? (photos.find((p) => !isCutout(p)) ?? photos[0]) : photos[0]
   const second = photos.find((p) => p !== first)
-  const glass = glassById.get(variant?.glass)
   const soldOut = only ? !inStock(only) : isSoldOut(product)
   const name = only?.name ? `${product.title}, ${only.name}` : product.title
   const wished = isWished(variant?.id)
@@ -66,7 +65,6 @@ export default function ProductCard({ product, only, room, scene, sizes }) {
             </div>
           )
         )}
-        {!only && glass && product.variants.length > 1 && <p className="card__glass">{glass.name}</p>}
       </div>
     </article>
   )

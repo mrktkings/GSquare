@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { GLASS_FAMILIES, ROOMS } from '../data/catalog.js'
 import useModal from '../hooks/useModal.js'
+import { useAccount } from '../store/AccountContext.jsx'
 import { photoOf, useCatalog } from '../store/CatalogContext.jsx'
 import { useStore } from '../store/StoreContext.jsx'
 import { findPairings } from '../lib/search.js'
-import { CartIcon, ChevronIcon, CloseIcon, HeartIcon, MenuIcon, SearchIcon } from './Icons.jsx'
+import { CartIcon, ChevronIcon, CloseIcon, HeartIcon, MenuIcon, PersonIcon, SearchIcon } from './Icons.jsx'
 import { thumb } from './Photo.jsx'
 import Price from './Price.jsx'
 import { productLink } from './ProductCard.jsx'
@@ -13,6 +14,7 @@ import { productLink } from './ProductCard.jsx'
 export default function Header({ home }) {
   const { settings } = useCatalog()
   const { count, openCart, wishlist } = useStore()
+  const { customer } = useAccount()
   const { pathname, search } = useLocation()
   const [open, setOpen] = useState(null) // 'lights' | 'glass' | 'rooms'
   const [drawer, setDrawer] = useState(false)
@@ -78,6 +80,10 @@ export default function Header({ home }) {
           </nav>
           <Search />
           <div className="header__icons">
+            <Link to="/account" className={`header__account${customer ? ' is-in' : ''}`} aria-label={customer ? 'Your account' : 'Log in'}>
+              <PersonIcon />
+              <span>{customer ? 'Account' : 'Log in'}</span>
+            </Link>
             <Link to="/wishlist" className="icon-btn" aria-label={`Wishlist, ${wishlist.length} saved`}>
               <HeartIcon />
               {wishlist.length > 0 && <span className="badge">{wishlist.length}</span>}
@@ -179,7 +185,8 @@ function Mega({ which }) {
   )
 }
 
-function Search() {
+// In the header; on a phone it's at the top of the menu instead, with what it finds below it.
+function Search({ onSearching }) {
   const { products, glassById } = useCatalog()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
@@ -187,6 +194,9 @@ function Search() {
   const [open, setOpen] = useState(false)
   const box = useRef(null)
   const found = text.trim().length > 1 ? findPairings(products, glassById, text).slice(0, 6) : []
+
+  const searching = open && text.trim().length > 1
+  useEffect(() => onSearching?.(searching), [searching, onSearching])
 
   useEffect(() => {
     setOpen(false)
@@ -196,7 +206,7 @@ function Search() {
 
   return (
     <form
-      className={`search${open ? ' is-open' : ''}`}
+      className={`search${searching ? ' is-searching' : ''}`}
       role="search"
       ref={box}
       onSubmit={(e) => {
@@ -205,22 +215,36 @@ function Search() {
         setOpen(false)
         e.currentTarget.querySelector('input').blur()
       }}
-      onBlur={(e) => !box.current.contains(e.relatedTarget) && setOpen(false)}
-      onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+      onBlur={(e) => !onSearching && !box.current.contains(e.relatedTarget) && setOpen(false)}
+      onKeyDown={(e) => !onSearching && e.key === 'Escape' && setOpen(false)}
     >
-      <SearchIcon size={18} />
-      <input
-        type="search"
-        aria-label="Search lights and glass"
-        placeholder="Search lights and glass"
-        value={text}
-        onFocus={() => setOpen(true)}
-        onChange={(e) => {
-          setText(e.target.value)
-          setOpen(true)
-        }}
-      />
-      {open && text.trim().length > 1 && (
+      <div className="search__field">
+        <SearchIcon size={20} />
+        <input
+          type="search"
+          aria-label="Search lights and glass"
+          placeholder="Search lights and glass"
+          value={text}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            setText(e.target.value)
+            setOpen(true)
+          }}
+        />
+        {text && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              setText('')
+              box.current.querySelector('input').focus()
+            }}
+          >
+            <CloseIcon size={18} />
+          </button>
+        )}
+      </div>
+      {searching && (
         <div className="search__found">
           {found.length ? (
             <ul>
@@ -238,7 +262,7 @@ function Search() {
               ))}
             </ul>
           ) : (
-            <p>Nothing matches “{text.trim()}”. Try a glass, like amber, or a room.</p>
+            <p>Nothing matches “{text.trim()}”. Try amber, or bedroom.</p>
           )}
         </div>
       )}
@@ -248,7 +272,9 @@ function Search() {
 
 function Drawer({ onClose }) {
   const { categories, glasses, settings } = useCatalog()
+  const { customer } = useAccount()
   const ref = useModal(onClose)
+  const [searching, setSearching] = useState(false)
   return (
     <div className="overlay overlay--left" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="drawer drawer--menu" role="dialog" aria-modal="true" aria-label="Menu" ref={ref}>
@@ -258,7 +284,15 @@ function Drawer({ onClose }) {
             <CloseIcon />
           </button>
         </div>
-        <nav className="drawer__body" aria-label="Menu">
+        <Search onSearching={setSearching} />
+        <nav className="drawer__body" aria-label="Menu" hidden={searching}>
+          <Link to="/account" className="drawer__account">
+            <PersonIcon />
+            <span>
+              {customer ? 'Your account' : 'Log in or sign up'}
+              {customer && <small>{customer.email}</small>}
+            </span>
+          </Link>
           <ul className="drawer__big">
             <li>
               <Link to="/shop">All lighting</Link>
@@ -274,7 +308,9 @@ function Drawer({ onClose }) {
               </li>
             )}
           </ul>
-          <h2>Glass</h2>
+          <h2>
+            <Link to="/glass">Glass</Link>
+          </h2>
           <ul className="drawer__swatches">
             {GLASS_FAMILIES.map((f) => {
               const g = glasses.find((x) => x.family === f.id)
@@ -283,35 +319,32 @@ function Drawer({ onClose }) {
                   <li key={f.id}>
                     <Link to={`/shop?glass=${f.id}`}>
                       {g.swatch && <img src={g.swatch} alt="" width="48" height="48" />}
-                      {f.label}
+                      {f.id === 'clear' ? 'Clear' : f.id === 'white' ? 'White' : f.label}
                     </Link>
                   </li>
                 )
               )
             })}
           </ul>
-          <Link to="/glass" className="link">
-            See the whole glass library
-          </Link>
           <h2>Rooms</h2>
-          <ul className="drawer__cols">
+          <ul className="drawer__rooms">
             {ROOMS.map((r) => (
               <li key={r.id}>
-                <Link to={`/rooms/${r.id}`}>{r.label}</Link>
+                <Link to={`/rooms/${r.id}`}>
+                  <img src={thumb(r.image)} alt="" width="96" height="120" loading="lazy" />
+                  {r.label}
+                </Link>
               </li>
             ))}
           </ul>
-          <h2>More</h2>
           <ul className="drawer__cols">
             {[
               ['/custom', 'Custom and trade'],
               ['/size-guide', 'Size guide'],
-              ['/craftsmanship', 'Craftsmanship'],
               ['/about', 'About'],
               ['/faq', 'Questions'],
               ['/contact', 'Contact'],
               ['/track', 'Track an order'],
-              ['/wishlist', 'Wishlist'],
             ].map(([to, label]) => (
               <li key={to}>
                 <Link to={to}>{label}</Link>

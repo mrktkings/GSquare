@@ -86,15 +86,9 @@ export default function Shop() {
   const filtered = !!(family || lights)
   const about = query
     ? null
-    : theCategory
-      ? theCategory.about
-      : category === 'sale'
-        ? settings.sale && `${settings.sale.percent}% off these lights. The prices below already include it.`
-        : theRoom
-          ? `Each one photographed in ${theRoom.in}.`
-          : oneGlass
-            ? oneGlass.description
-            : 'Every design, in every glass it comes in.'
+    : category === 'sale'
+      ? settings.sale && `${settings.sale.percent}% off, already in the prices.`
+      : oneGlass?.description
 
   return (
     <div className="wrap shop">
@@ -184,7 +178,7 @@ export default function Shop() {
       ) : (
         <div className="empty">
           <h2>{category === 'sale' ? 'Nothing is on sale right now' : query ? 'No lights match that' : 'Nothing here yet'}</h2>
-          <p>{query ? 'Try fewer words, a glass like “amber”, or a room.' : filtered ? 'Clear the filters to see more.' : 'Have a look at the whole range instead.'}</p>
+          <p>{query ? 'Try a glass, like “amber”, or a room.' : filtered ? 'Clear the filters to see more.' : 'See the whole range instead.'}</p>
           <Link to="/shop" className="btn">
             See all lighting
           </Link>

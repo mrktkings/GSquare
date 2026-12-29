@@ -8,7 +8,7 @@ Keys go in one place: Amplify → the app → **Environment variables**, with **
 | Key | For | Needed? |
 |---|---|---|
 | `GSQUARE_RAZORPAY_KEY_ID`, `GSQUARE_RAZORPAY_KEY_SECRET`, `GSQUARE_RAZORPAY_WEBHOOK_SECRET` | payments | yes |
-| `MRKT_SES_ACCESS_KEY_ID`, `MRKT_SES_SECRET_ACCESS_KEY` | order emails | yes |
+| `MRKT_SES_ACCESS_KEY_ID`, `MRKT_SES_SECRET_ACCESS_KEY` | order emails and customers' login codes | yes |
 | `GSQUARE_SITE_URL` | links in emails: `https://gsquarehomedecor.com` | once the domain is moved |
 | `GSQUARE_ORDER_BCC` | a copy of every order email to the shop (commas between several) | optional |
 | `GSQUARE_EMAIL_FROM` | another sender than `G Square Home Decor <noreply@mrktlogistic.com>` | optional |

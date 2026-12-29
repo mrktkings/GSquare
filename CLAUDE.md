@@ -19,7 +19,9 @@
 - Money is whole **US cents** everywhere. Order prices are always set by the database (`place_order`), never
   the browser. A product with no price is "Price on request" and can't be bought.
 - A product's options are its glasses (`product_variants`), each with its own photos, stock and, if set, price.
-- Customers have no accounts: `/orders/<id>` opens without a login, so keep order ids private.
+- Customers may log in with an emailed code (`src/pages/api/account.ts`, `src/server/account.ts`), kept apart from
+  Amplify's own login, which is only for admins: leave `disableSignUp` on. `/orders/<id>` opens without a login, so
+  keep order ids private.
 - Shoppers read a saved copy of the products (`/api/catalogue`). Whatever changes a product, price or stock
   must call `refreshShop` (in the admin: `shopChanged`).
 - The server must finish its work before it answers (`src/server/confirmed.ts`): Amplify can stop it after.

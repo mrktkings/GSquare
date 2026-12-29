@@ -20,7 +20,7 @@ export default function GlassLibrary() {
 
   return (
     <>
-      <Head title="Glass library" note="Every glass a light can come in, with the swatch shoppers pick it by.">
+      <Head title="Glass library" note="Shoppers pick a glass by its swatch.">
         <button type="button" className="btn" onClick={() => setEditing({ family: 'mosaic', name: '', description: '', swatch: null })}>
           <PlusIcon size={19} /> Add a glass
         </button>

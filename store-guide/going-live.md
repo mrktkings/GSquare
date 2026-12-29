@@ -68,6 +68,7 @@ Go through [before-you-open.md](before-you-open.md).
 - [ ] Pay with a Razorpay test card → the order is under **To ship**, and the confirmation email arrives
 - [ ] Pay again, but close the tab right after paying → the order still turns up as paid
 - [ ] **View your order** in the email opens the order
+- [ ] Log in as a customer with the email you ordered with → the code arrives, and the order is in your account
 - [ ] Ship it with a tracking number → the shipped email arrives, and its link works
 - [ ] Send a question, a price request and a custom project with photos → all three are in Messages, and the photos open
 - [ ] Type GS20 at checkout → the total drops by the right amount

@@ -3,7 +3,7 @@ import Photo from '../components/Photo.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
 
 const NAMES = [
-  ['Jali', 'the pierced stone screens of Indian palaces', 'jali-sconce/opal-bell-cutout', '/products/jali-sconce'],
+  ['Jali', 'pierced stone screen', 'jali-sconce/opal-bell-cutout', '/products/jali-sconce'],
   ['Padma', 'lotus', 'padma-sconce/opal-cone-cutout', '/products/padma-sconce'],
   ['Patra', 'leaf', 'patra-sconce/opal-tulip-cutout', '/products/patra-sconce'],
   ['Hansa', 'swan', 'hansa-sconce/quilted-frost-cutout', '/products/hansa-sconce'],
@@ -15,8 +15,7 @@ export default function About() {
   return (
     <div className="story">
       <div className="wrap page-head">
-        <h1>Brass lighting from the hands of Indian artisans</h1>
-        <p>G Square Home Decor makes chandeliers and sconces in antique brass, and ships them to homes across the United States.</p>
+        <h1>Brass lighting, made by hand in India</h1>
       </div>
       <div className="wrap">
         <Photo src="/media/products/jali-candle-sconce/amber-leaf-fireplace.webp" alt="Two Jali Candle-Arm Sconces either side of a stone fireplace" className="story__wide" sizes="100vw" eager />
@@ -26,36 +25,35 @@ export default function About() {
         <dl>
           <div>
             <dt>Proportion</dt>
-            <dd>A light should suit the room when it’s off as well as when it’s on. We draw the arm, the backplate and the glass together.</dd>
+            <dd>The arm, backplate and glass are drawn together.</dd>
           </div>
           <div>
             <dt>Longevity</dt>
-            <dd>We use solid brass and standard US wiring, so a light can be repaired, rewired and handed on.</dd>
+            <dd>Solid brass and standard US wiring, so it can be repaired.</dd>
           </div>
           <div>
             <dt>Patina</dt>
-            <dd>Antique brass keeps changing slowly. The raised parts brighten where they’re touched, and the hollows stay dark.</dd>
+            <dd>Raised parts brighten with touch. Hollows stay dark.</dd>
           </div>
         </dl>
       </section>
       <section className="wrap section">
-        <h2>Where the names come from</h2>
+        <h2>What the names mean</h2>
         <ul className="names">
           {NAMES.map(([name, meaning, image, to]) => (
             <li key={name}>
               <Link to={to}>
                 <Photo src={`/media/products/${image}.webp`} sizes="(max-width: 700px) 45vw, 18vw" />
                 <strong>{name}</strong>
-                <span>means {meaning}</span>
+                <span>{meaning}</span>
               </Link>
             </li>
           ))}
         </ul>
       </section>
       <section className="wrap story__end">
-        <h2>See how they’re made</h2>
         <Link to="/craftsmanship" className="btn">
-          Craftsmanship
+          See how they’re made
         </Link>
       </section>
     </div>

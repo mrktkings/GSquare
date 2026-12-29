@@ -19,7 +19,7 @@ export default function StoreDetails() {
   if (!data) return error ? <LoadError onRetry={reload} /> : <Loading />
   return (
     <>
-      <Head title="Store details" note="How shoppers reach you. Shown in the footer, on the Contact page and in emails. Anything left empty isn’t shown." />
+      <Head title="Store details" note="Shown in the footer, on Contact and in emails. Empty ones aren’t shown." />
       <Details key={data.updated_at} start={data} onSaved={() => { say('Saved'); shopChanged({ meta: false }); reload() }} />
       {toast}
     </>

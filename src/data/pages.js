@@ -28,5 +28,6 @@ export const PAGES = [
   { path: '/contact', title: 'Contact', description: 'Ask about a light, an order or a quote. We reply within one business day.' },
   ...POLICIES.map((p) => ({ path: `/policies/${p.slug}`, title: p.title, description: `${p.title} at ${NAME}.` })),
   { path: '/wishlist', title: 'Wishlist', description: DESCRIPTION, sitemap: false },
+  { path: '/account', title: 'Your account', description: 'Log in to see your orders, saved address and wishlist.', sitemap: false },
   { path: '/track', title: 'Track an order', description: 'Find your G Square order and follow its delivery.', sitemap: false },
 ]

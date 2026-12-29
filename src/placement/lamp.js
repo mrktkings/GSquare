@@ -5,7 +5,7 @@
 import {
   AdditiveBlending, CustomBlending, DataTexture, DataUtils, EquirectangularReflectionMapping,
   Group, HalfFloatType, LinearFilter, LinearSRGBColorSpace, MaxEquation, Mesh, OneFactor, OneMinusSrcAlphaFactor,
-  OrthographicCamera, PlaneGeometry, RepeatWrapping, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderTarget,
+  OrthographicCamera, PlaneGeometry, RepeatWrapping, Scene, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
@@ -36,6 +36,16 @@ const OWN_LIGHT = /* glsl */ `
   uniform float warm;        // how much of the bulb's colour it takes on
   uniform float deep;        // how much richer its own colour gets when lit
   uniform float gain;        // how brightly it glows
+  uniform float fade;        // 1, or less while it appears or goes
+  // Thins out into fine dots, so that nothing inside shows through.
+  float dots() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
+`
+
+// On its outline a surface can seem to face a little away, and would mirror the room at full strength:
+// a white line around the light.
+const FACE_US = /* glsl */ `
+  float towards = dot(normal, normalize(vViewPosition));
+  if (towards < 0.25) normal = normalize(normal + normalize(vViewPosition) * (0.25 - towards));
 `
 
 // Each replaces the last step of three's own material, where outgoingLight is what the room gives it.
@@ -115,6 +125,20 @@ const shadowShader = {
     uniform float strength;
     varying vec2 vUv;
     void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, texture2D(picture, vUv).r * strength); }
+  `,
+}
+
+/** Where a chandelier's cup meets the ceiling: dark at its edge, and soon gone. */
+const contactShader = {
+  vertexShader: shadowShader.vertexShader,
+  fragmentShader: /* glsl */ `
+    uniform float edge;
+    uniform float strength;
+    varying vec2 vUv;
+    void main() {
+      float near = 1.0 - smoothstep(edge * 0.9, 1.0, length(vUv - 0.5) * 2.0);
+      gl_FragColor = vec4(0.0, 0.0, 0.0, near * near * strength);
+    }
   `,
 }
 
@@ -286,10 +310,23 @@ function outermost(scene) {
   return points
 }
 
+/** How wide a chandelier's cup is, which sits against the ceiling at y = 0. */
+function cupRadius(scene, spec) {
+  const low = spec.low[1] * 0.04
+  const v = new Vector3()
+  let r = 0
+  scene.traverse((o) => {
+    const p = o.geometry?.attributes.position
+    if (p) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y > low) r = Math.max(r, Math.hypot(v.x, v.z)) }
+  })
+  return r
+}
+
 const loader = new GLTFLoader()
 
-/** Fetches a light's model. The result can be used for any number of Lamps. */
-export async function loadLamp(spec, renderer) {
+/** Fetches a light's model. The result can be used for any number of Lamps.
+ *  @param {() => boolean} wanted false once the renderer is no longer in use */
+export async function loadLamp(spec, renderer, wanted) {
   const { scene } = await loader.loadAsync(spec.model)
   const textures = new Set()
   scene.traverse((o) => {
@@ -298,7 +335,8 @@ export async function loadLamp(spec, renderer) {
   return {
     scene,
     points: outermost(scene),
-    shadow: spec.hang === 'wall' ? castShadow(renderer, scene, spec) : null,
+    shadow: spec.hang === 'wall' && wanted() ? castShadow(renderer, scene, spec) : null,
+    cup: spec.hang === 'ceiling' ? cupRadius(scene, spec) : 0,
     dispose() {
       scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose() })
       textures.forEach((t) => { t.dispose(); t.source.data?.close?.() })
@@ -321,7 +359,7 @@ export class Lamp {
     this.uniforms = {
       day: { value: new Vector3(1, 1, 1) }, power: { value: 1 }, tint: { value: new Vector3(1, 1, 1) },
       bulbs: { value: spec.bulbs.length }, bulb: { value: Array.from({ length: MOST_BULBS }, () => new Vector3()) },
-      reach: { value: spec.shade[0] },
+      reach: { value: spec.shade[0] }, fade: { value: 1 },
     }
     this.root = asset.scene.clone(true)
     this.haze = 1
@@ -346,6 +384,15 @@ export class Lamp {
         ...shadowShader, uniforms: { picture: { value: target.texture }, strength: { value: 0.4 } }, transparent: true, depthWrite: false,
       }))
       this.shadow.position.set((l + r) / 2, (t + b) / 2, 0.0005)
+    } else if (asset.cup) {
+      const r = asset.cup * 1.6
+      this.shadow = new Mesh(new PlaneGeometry(r * 2, r * 2), new ShaderMaterial({
+        ...contactShader, uniforms: { edge: { value: asset.cup / r }, strength: { value: 0.4 } }, transparent: true, depthWrite: false,
+      }))
+      this.shadow.rotation.x = Math.PI / 2 // facing down
+      this.shadow.position.y = -0.0005
+    }
+    if (this.shadow) {
       this.shadow.renderOrder = 1
       this.root.add(this.shadow)
       this.extras.push(this.shadow)
@@ -380,6 +427,8 @@ export class Lamp {
       Object.assign(shader.uniforms, uniforms)
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${COLOUR}\n${OWN_LIGHT}`)
+        .replace('#include <clipping_planes_fragment>', 'if (fade < 1.0 && dots() >= fade) discard;')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FACE_US}`)
         .replace('#include <opaque_fragment>', FINISH[kind])
         .replace(/#include <(tonemapping|colorspace|premultiplied_alpha)_fragment>/g, '')
     }
@@ -397,13 +446,14 @@ export class Lamp {
 
   /** Takes in the light around it for the next frame.
    *  Returns what it gives the room: its bulbs and its wall, as seen from the camera. */
-  light(camera, { ambient, power, tint }) {
+  light(camera, { ambient, power, tint, fade = 1 }) {
     const { spec, uniforms: u } = this
     this.group.updateMatrixWorld()
     const scale = this.group.scale.x
     const night = 1 - ambient
     u.day.value.set(ambient * (1 - 0.45 * night), ambient * (1 - 0.28 * night), ambient)
     u.power.value = power
+    u.fade.value = fade
     u.tint.value.set(tint.r, tint.g, tint.b)
     u.reach.value = spec.shade[0] * scale
     const colour = new Vector3(tint.r * through(spec.light[0]), tint.g * through(spec.light[1]), tint.b * through(spec.light[2]))
@@ -416,16 +466,25 @@ export class Lamp {
       halo.scale.setScalar(spec.shade[1] * 2.7)
       halo.updateMatrixWorld()
       halo.material.uniforms.colour.value.copy(colour)
-      halo.material.uniforms.strength.value = power * (0.3 - 0.2 * ambient) * share * this.haze
+      halo.material.uniforms.strength.value = fade * power * (0.3 - 0.2 * ambient) * share * this.haze
       return u.bulb.value[i].copy(world).applyMatrix4(camera.matrixWorldInverse).clone()
     })
     this.glasses.forEach((g, i) => { g.z = bulbs[i].z })
-    if (this.shadow) this.shadow.material.uniforms.strength.value = 0.1 + 0.34 * ambient
+    if (this.shadow) this.shadow.material.uniforms.strength.value = fade * (0.1 + 0.34 * ambient)
     const seen = (x, y, z) => new Vector3(x, y, z).applyQuaternion(this.group.quaternion).transformDirection(camera.matrixWorldInverse)
-    const normal = seen(0, 0, 1)
-    // The wall this lamp is on. A chandelier has none near it, so its light falls on one some way behind.
-    const onWall = new Vector3(0, 0, spec.hang === 'ceiling' ? -0.7 : 0).applyMatrix4(this.root.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
-    return { normal, up: seen(0, 1, 0), wall: normal.dot(onWall), facing: normal.dot(onWall.clone().normalize()), bulbs, colour, share, scale }
+    // A plane through a point of the lamp: its normal, and how far along that it is from the camera.
+    const plane = (normal, z) => {
+      const p = new Vector3(0, 0, z).applyMatrix4(this.root.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+      return { normal, wall: normal.dot(p), facing: normal.dot(p.normalize()) }
+    }
+    // What it lights first: its wall, or for a chandelier the ceiling, and a wall some way behind it.
+    const ceiling = spec.hang === 'ceiling'
+    const own = plane(ceiling ? seen(0, -1, 0) : seen(0, 0, 1), 0)
+    const behind = ceiling && plane(seen(0, 0, 1), -0.9)
+    // Level with the ceiling there is none to see, but its light still falls on the wall.
+    if (ceiling) own.facing = Math.min(own.facing, -1)
+    const back = behind ? new Vector4(behind.normal.x, behind.normal.y, behind.normal.z, behind.wall) : new Vector4()
+    return { ...own, back, up: seen(0, 1, 0), bulbs, colour, share, scale }
   }
 
   dispose() {

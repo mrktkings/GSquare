@@ -11,33 +11,33 @@ export default function Faq() {
     [
       'Orders and shipping',
       [
-        ['Where do you ship?', `To addresses in the United States, by standard ground service. ${cost}`],
-        ['How do I follow my order?', <>We email you a tracking number when it ships. It’s also on your order page. <Link to="/track">Track an order</Link>.</>],
-        ['What if the box is damaged?', 'Write the damage on the delivery receipt, take photos of the box and the light, and contact us before you unpack further.'],
-        ['Can I return a light?', <>Contact us before it’s installed. The details are in <Link to="/policies/returns">returns and refunds</Link>.</>],
+        ['Where do you ship?', `Across the United States, by ground. ${cost}`],
+        ['How do I follow my order?', <>We email you a tracking number when it ships. <Link to="/track">Track an order</Link>.</>],
+        ['What if the box is damaged?', 'Write it on the delivery receipt, take photos, and contact us before you unpack further.'],
+        ['Can I return a light?', <>Contact us before it’s installed. See <Link to="/policies/returns">returns and refunds</Link>.</>],
       ],
     ],
     [
       'Choosing a light',
       [
-        ['Can I have a design in a glass that isn’t listed for it?', <>Often, yes. <Link to="/custom">Send us a request</Link> with the design and the glass.</>],
-        ['How do I pick the right size?', <>Use the <Link to="/size-guide">size and height guide</Link>. It works out a chandelier width from your room.</>],
-        ['Will mine look exactly like the photo?', 'Very close, but not identical. The brass is finished by hand and mosaic glass is set by hand, so color and pattern vary a little.'],
+        ['Can I have a different glass?', <>Often, yes. <Link to="/custom">Send us a request</Link>.</>],
+        ['How do I pick the right size?', <>Use the <Link to="/size-guide">size guide</Link>.</>],
+        ['Will mine look exactly like the photo?', 'Very close. It’s made by hand, so color and pattern vary a little.'],
       ],
     ],
     [
       'Installing and care',
       [
-        ['Do they work with US wiring?', 'Yes. They’re made for 120 V and a standard US junction box.'],
-        ['Can I install it myself?', 'We recommend a licensed electrician, who will also check that the ceiling or wall can carry the weight.'],
-        ['How do I clean antique brass?', 'Switch the light off and let it cool, then wipe it with a soft dry cloth. Don’t use brass polish: it takes the antique finish off.'],
+        ['Do they work with US wiring?', 'Yes: 120 V and a standard US junction box.'],
+        ['Can I install it myself?', 'Use a licensed electrician, who can also check that the ceiling or wall can carry the weight.'],
+        ['How do I clean antique brass?', 'Let it cool, then wipe with a soft dry cloth. Brass polish takes the finish off.'],
       ],
     ],
     [
       'Custom and trade',
       [
-        ['Do you make pieces to measure?', <>Yes: sizes, finishes, glass and quantities. <Link to="/custom">Start a project</Link> with a drawing or a photo.</>],
-        ['Do you work with designers and hotels?', 'Yes. Tell us about the project and we’ll set up trade terms with you.'],
+        ['Do you make pieces to measure?', <>Yes. <Link to="/custom">Start a project</Link>.</>],
+        ['Do you work with designers and hotels?', 'Yes, with trade terms. <Link to="/custom">Tell us about the project</Link>.'],
       ],
     ],
   ]

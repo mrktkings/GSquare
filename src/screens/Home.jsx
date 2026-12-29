@@ -7,7 +7,6 @@ import ProductCard, { CardSkeletons } from '../components/ProductCard.jsx'
 import SizeTool from '../components/SizeTool.jsx'
 import { ROOMS } from '../data/catalog.js'
 import usePageTitle from '../hooks/usePageTitle.js'
-import { plural } from '../lib/format.js'
 import { useCatalog } from '../store/CatalogContext.jsx'
 
 const shot = (path) => `/media/products/${path}.webp`
@@ -30,12 +29,11 @@ export default function Home() {
       <DimmerHero />
 
       <section className="wrap kinds" aria-label="Shop by type">
-        {kinds.map(([to, label, image, list]) => (
+        {kinds.map(([to, label, image]) => (
           <Link key={to} to={to} className="kind">
             <Photo src={image} sizes="(max-width: 700px) 80vw, 33vw" />
             <span className="kind__label">
               {label}
-              {list.length > 0 && <small>{plural(list.reduce((n, p) => n + p.variants.length, 0), 'choice')}</small>}
             </span>
           </Link>
         ))}
@@ -49,13 +47,12 @@ export default function Home() {
         </Link>
         <div className="mosaic__text">
           <h2>Mosaic glass, chip by chip</h2>
-          <p>Each shade is covered by hand with small pieces of colored glass, then grouted and polished. Switched off, it’s pattern. Switched on, it throws color on the wall.</p>
+          <p>Set by hand. Lit, it throws color on the wall.</p>
           <ul>
             {mosaics.map((g) => (
               <li key={g.id}>
-                <Link to={`/glass/${g.id}`}>
+                <Link to={`/glass/${g.id}`} aria-label={g.name} title={g.name}>
                   <img src={g.swatch} alt="" width="96" height="96" loading="lazy" />
-                  {g.name.replace(' Mosaic', '')}
                 </Link>
               </li>
             ))}
@@ -68,9 +65,9 @@ export default function Home() {
 
       <section className="wrap section">
         <div className="section__head">
-          <h2>Favorites from the workshop</h2>
+          <h2>Favorites</h2>
           <Link to="/shop" className="link">
-            See all lighting
+            See all
           </Link>
         </div>
         <div className="grid grid--rail">{featured.length ? featured.map((p) => <ProductCard key={p.id} product={p} />) : !failed && <CardSkeletons n={4} />}</div>
@@ -78,7 +75,7 @@ export default function Home() {
 
       <section className="section rooms" aria-labelledby="rooms-title">
         <div className="wrap section__head">
-          <h2 id="rooms-title">See them in a room</h2>
+          <h2 id="rooms-title">Room by room</h2>
         </div>
         <ul className="rooms__rail">
           {ROOMS.map((r) => (
@@ -93,18 +90,15 @@ export default function Home() {
       </section>
 
       <section className="wrap section sizing">
-        <div>
-          <h2>What size chandelier?</h2>
-          <p>Type in your room and we’ll work out a good width.</p>
-        </div>
+        <h2>What size chandelier?</h2>
         <SizeTool />
       </section>
 
       <section className="custom">
         <div className="wrap custom__in">
           <div className="custom__text">
-            <h2>Need a different size, finish or quantity?</h2>
-            <p>We make pieces to measure for homes, designers, hotels and restaurants. Send a drawing or a photo and we’ll reply within one business day.</p>
+            <h2>Made to your measurements</h2>
+            <p>Custom sizes, finishes and quantities, for homes and trade.</p>
             <Link to="/custom" className="btn">
               Start a project
             </Link>

@@ -45,7 +45,7 @@ export default function DimmerHero() {
       <div className="wrap hero__content">
         <div className="hero__text">
           <h1>Antique brass lights, in the glass you choose</h1>
-          <p>Twelve brass designs, cast and finished by hand in India. Pair each one with mosaic, amber, cut or frosted glass.</p>
+          <p>Cast and finished by hand in India.</p>
           <div className="hero__actions">
             <Link to="/shop" className="btn btn--light">
               Shop all lighting

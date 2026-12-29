@@ -43,7 +43,7 @@ export default function Offers() {
 
   return (
     <>
-      <Head title="Offers" note="Changes show in the shop as soon as you save." />
+      <Head title="Offers" note="Changes show in the shop right away." />
       <div className="offers">
         <div>
           <Announcement key={`a${data.settings.updated_at}`} s={data.settings} onSave={save} />
@@ -143,7 +143,7 @@ function Sale({ s, products, onSave }) {
   const flip = (key, id) => (e) => set(key)(e.target.checked ? [...f[key], id] : f[key].filter((x) => x !== id))
 
   return (
-    <Panel title="Sale" note="Takes a percentage off, with the old price crossed out." action={<Switch checked={f.on} onChange={set('on')} label={f.on ? 'On' : 'Off'} />}>
+    <Panel title="Sale" note="A percentage off, with the old price crossed out." action={<Switch checked={f.on} onChange={set('on')} label={f.on ? 'On' : 'Off'} />}>
       <form className="form" onSubmit={submit}>
         {f.on && (
           <>
@@ -214,7 +214,7 @@ function Codes({ codes, onChange }) {
   return (
     <Panel
       title="Discount codes"
-      note="Shoppers type these at checkout. They work on top of a sale."
+      note="Typed at checkout, on top of any sale."
       action={
         <button type="button" className="btn btn--line btn--small" onClick={() => setEditing({ isNew: true, code: '', percent: 10, amount: null, min_subtotal: null, ends_on: null, max_uses: null, active: true })}>
           <PlusIcon size={18} /> New code
@@ -330,7 +330,7 @@ function Shipping({ s, onSave }) {
     return onSave({ shipping_fee: fee, free_shipping_from: fee ? from : null }, fee ? 'Shipping saved' : 'Shipping is free')
   })
   return (
-    <Panel title="Shipping price" note="For every order in the United States. Empty means free.">
+    <Panel title="Shipping price" note="Per order. Empty means free.">
       <form className="form" onSubmit={submit}>
         <div className="pairs">
           <Field label="Price per order, in dollars" inputMode="decimal" placeholder="Free" value={f.fee} onChange={set('fee')} />

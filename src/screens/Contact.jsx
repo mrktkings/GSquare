@@ -68,7 +68,7 @@ export default function Contact() {
               <Field label="Email" name="email" type="email" autoComplete="email" maxLength={200} problem={problems.email} />
             </div>
             <Field label="Phone" name="phone" type="tel" autoComplete="tel" maxLength={30} optional />
-            <Field label="Message" name="message" as="textarea" rows={6} maxLength={4000} problem={problems.message} hint="If it’s about an order, add the number, like GSQ-1024." />
+            <Field label="Message" name="message" as="textarea" rows={6} maxLength={4000} problem={problems.message} hint="About an order? Add its number, like GSQ-1024." />
             {problems.form && (
               <p className="problem" role="alert">
                 {problems.form}
@@ -107,7 +107,7 @@ export default function Contact() {
             )}
           </ul>
           <p>
-            Planning a custom piece or a trade order? The <Link to="/custom">project form</Link> takes drawings and photos.
+            Custom or trade? Use the <Link to="/custom">project form</Link>.
           </p>
         </aside>
       </div>

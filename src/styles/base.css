@@ -36,7 +36,7 @@
 
   --gap: clamp(16px, 2vw, 28px);
   --edge: clamp(16px, 4vw, 56px);
-  --space: clamp(56px, 8vw, 112px);
+  --space: clamp(44px, 8vw, 112px);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -162,6 +162,9 @@ main:focus {
 .section + .section {
   padding-top: 0;
 }
+.section__head .link {
+  flex: none;
+}
 .section__head {
   display: flex;
   align-items: baseline;
@@ -170,7 +173,7 @@ main:focus {
   margin-bottom: clamp(20px, 3vw, 36px);
 }
 .page-head {
-  padding-block: clamp(36px, 6vw, 80px) clamp(24px, 4vw, 48px);
+  padding-block: clamp(28px, 6vw, 80px) clamp(18px, 4vw, 48px);
   max-width: 900px;
 }
 .wrap.page-head {

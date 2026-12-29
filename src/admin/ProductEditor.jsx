@@ -150,7 +150,7 @@ function Editor({ id, start, glasses, onSaved }) {
                 problem={problems.title}
                 onChange={(e) => setForm((now) => ({ ...now, title: e.target.value, ...(!slugTouched && { slug: slugify(e.target.value) }) }))}
               />
-              <Field label="Description" as="textarea" rows={4} value={f.description} onChange={type('description')} hint="Two or three sentences: what it looks like and where it suits." />
+              <Field label="Description" as="textarea" rows={4} value={f.description} onChange={type('description')} hint="The first sentence shows on the page, the rest under Details." />
               <div className="pairs">
                 <Field label="Category" as="select" value={f.category} onChange={type('category')}>
                   {CATEGORIES.map((c) => (
@@ -177,7 +177,7 @@ function Editor({ id, start, glasses, onSaved }) {
 
           <Options f={f} set={set} glasses={glasses} problem={problems.options} />
 
-          <Panel title="Details" note="The table on the product’s page. Rows without an answer aren’t shown.">
+          <Panel title="Details" note="Empty rows aren’t shown.">
             <ul className="specrows">
               {f.specs.map(([a, b], i) => (
                 <li key={i}>
@@ -198,7 +198,7 @@ function Editor({ id, start, glasses, onSaved }) {
         <div className="split__side">
           <Panel title="Price">
             <div className="form">
-              <Field label="Price in dollars" inputMode="decimal" placeholder="On request" value={f.price} onChange={type('price')} problem={problems.price} hint="Empty means “Price on request”: shoppers send a request instead of buying." />
+              <Field label="Price in dollars" inputMode="decimal" placeholder="On request" value={f.price} onChange={type('price')} problem={problems.price} hint="Empty means “Price on request”." />
               <Field label="Old price, crossed out" inputMode="decimal" value={f.compare_at} onChange={type('compare_at')} problem={problems.compare_at} optional />
             </div>
           </Panel>
@@ -269,7 +269,7 @@ function Options({ f, set, glasses, problem }) {
   return (
     <Panel
       title={isGlass ? 'Glass, photos and stock' : `${f.option_label || 'Options'}, photos and stock`}
-      note="The first one is what shoppers see first. Leave stock empty if it’s made to order."
+      note="The first one shows first. Leave stock empty if it’s made to order."
       action={
         <button type="button" className="btn btn--line btn--small" onClick={() => (isGlass ? setPicking(true) : set('options')((now) => [...now, newOption()]))}>
           <PlusIcon size={18} /> Add {isGlass ? 'a glass' : 'an option'}

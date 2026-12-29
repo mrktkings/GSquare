@@ -6,7 +6,7 @@ export default function NotFound() {
   return (
     <div className="wrap note-page">
       <h1>We can’t find that page</h1>
-      <p>It may have moved, or the light may no longer be on sale.</p>
+      <p>It may have moved.</p>
       <Link to="/shop" className="btn">
         See all lighting
       </Link>

@@ -84,7 +84,6 @@ export default function CartDrawer() {
         ) : (
           <div className="drawer__body empty">
             <h3>Your cart is empty</h3>
-            <p>Pick a brass design, then the glass you like.</p>
             <Link to="/shop" className="btn">
               See all lighting
             </Link>

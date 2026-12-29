@@ -7,7 +7,7 @@
   --line: #34503f;
   --brass: #dcb56a;
   position: fixed; inset: 0; z-index: 1000;
-  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   background: var(--ground); color: var(--ink);
   font-size: 15px; line-height: 1.4; outline: none;
   overscroll-behavior: contain;
@@ -50,17 +50,28 @@ html:has(.plc) { scrollbar-gutter: auto; }
   background-repeat: no-repeat;
 }
 .plc-outline.is-on { opacity: 0.8; }
+.plc-outline[hidden] { display: none; }
 .plc-hint {
   position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
   padding: 9px 16px; border-radius: 20px; background: rgb(8 19 16 / 0.78); text-align: center; pointer-events: none;
 }
-.plc-tools { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 8px; pointer-events: none; }
+.plc-hint small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--dim); }
+/* Points to a light that is out of the picture, from the edge nearest to it. */
+.plc-way {
+  position: absolute; width: 48px; height: 48px; margin: -24px; display: grid; place-items: center; border-radius: 50%; pointer-events: none;
+  left: calc(50% + (50% - 40px) * cos(var(--way, 0deg)));
+  top: clamp(90px, calc(50% + (50% - 40px) * sin(var(--way, 0deg))), calc(100% - var(--plc-cover, 0px) - 96px));
+  background: var(--brass); color: #1c1505;
+}
+.plc-way[hidden] { display: none; }
+.plc-way svg { width: 26px; height: 26px; stroke-width: 2; rotate: var(--way, 0deg); }
+.plc-tools { position: absolute; left: 12px; right: 12px; bottom: calc(12px + var(--plc-cover, 0px)); transition: bottom 0.28s; display: flex; gap: 8px; pointer-events: none; }
 .plc-tools button {
   pointer-events: auto; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 15px 0 11px;
   border-radius: 999px; background: rgb(8 19 16 / 0.72);
 }
 .plc-note {
-  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(460px, calc(100% - 24px));
+  position: absolute; left: 50%; bottom: calc(16px + var(--plc-cover, 0px)); transform: translateX(-50%); width: min(460px, calc(100% - 24px));
   display: flex; align-items: center; gap: 8px; padding: 10px 6px 10px 16px; border-radius: 12px; background: var(--ink); color: var(--ground);
 }
 .plc-note button { width: 44px; height: 44px; display: grid; place-items: center; margin-left: auto; flex: none; }
@@ -88,11 +99,29 @@ html:has(.plc) { scrollbar-gutter: auto; }
 .plc-samples button { display: grid; gap: 6px; padding: 0; text-align: left; }
 .plc-samples img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }
 
-/* controls */
+/* The controls. On a phone they lie over the bottom of the picture, on a sheet that is pulled up or
+   down by its handle (Panel.jsx). It sets --plc-height, and --plc-cover for what sits above it. */
+.plc-stage, .plc-panel { grid-area: 2 / 1; }
 .plc-panel {
-  display: grid; gap: 14px; padding: 12px 14px max(12px, env(safe-area-inset-bottom)); max-height: 46dvh; overflow-y: auto;
-  background: var(--ground);
+  position: relative; z-index: 1; align-self: end; height: var(--plc-height, 148px); min-width: 0;
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 16px 16px 0 0;
+  background: var(--ground); box-shadow: 0 -6px 24px rgb(4 12 9 / 0.45); transition: height 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
+.plc-panel.is-held { transition: none; }
+.plc .plc-handle { flex: none; display: grid; justify-items: center; gap: 3px; padding: 8px 14px 3px; color: var(--dim); font-size: 13.5px; line-height: 20px; touch-action: none; cursor: grab; }
+.plc-handle::before { content: ''; width: 42px; height: 4px; border-radius: 2px; background: #5c7667; }
+.plc-handle:focus-visible { outline-offset: -3px; border-radius: 16px 16px 0 0; }
+.plc-handle span { display: flex; align-items: center; gap: 3px; }
+.plc-handle svg { width: 17px; height: 17px; transform: rotate(180deg); transition: transform 0.2s; }
+.is-all .plc-handle svg { transform: none; }
+.plc-options { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0 14px max(8px, env(safe-area-inset-bottom)); }
+.is-low .plc-options { visibility: hidden; }
+.plc-options > div { display: grid; gap: 16px; }
+/* While everything is open the picture slides up under it, so the light stays in sight. */
+.plc-stage canvas, .plc-outline { translate: 0 calc(-1 * var(--plc-shift, 0px)); }
+.plc-stage canvas { transition: translate 0.28s cubic-bezier(0.2, 0.7, 0.2, 1); }
+/* The light in 3D stands in what's left of the screen, not behind the sheet. */
+.plc-model .plc-stage { margin-bottom: calc(var(--plc-cover, 0px) - 16px); }
 .plc-panel section { min-width: 0; }
 .plc-light { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; align-items: center; }
 .plc-light .plc-seg { grid-column: 1 / -1; }
@@ -118,18 +147,17 @@ html:has(.plc) { scrollbar-gutter: auto; }
 .plc-angles button[aria-pressed='true'] span { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--brass); }
 .plc-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .plc-acts button { display: grid; justify-items: center; gap: 3px; padding: 8px 2px; min-height: 56px; border-radius: 10px; background: var(--raised); font-size: 13px; }
-.plc-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; margin-bottom: 6px; }
-.plc-name label { position: relative; display: flex; align-items: center; min-width: 0; }
-.plc-name select { appearance: none; min-height: 44px; padding: 0 28px 0 0; border: 0; background: none; font-weight: 600; cursor: pointer; max-width: 100%; text-overflow: ellipsis; field-sizing: content; }
+.plc-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; margin-bottom: 4px; }
+.plc-name label { grid-area: 1 / 1; position: relative; display: flex; min-width: 0; }
+.plc-name select { appearance: none; height: 46px; padding: 0 28px 20px 0; border: 0; background: none; font-weight: 600; cursor: pointer; max-width: 100%; text-overflow: ellipsis; field-sizing: content; }
 .plc-name select option { background: var(--ground); color: var(--ink); }
-.plc-name label svg { position: absolute; right: 2px; pointer-events: none; }
-.plc-name > span { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.plc-name > span { margin-top: -8px; }
-.plc-name > button { grid-area: 1 / 2 / 3; min-height: 44px; padding: 0 4px; color: var(--brass); white-space: nowrap; }
+.plc-name label svg { margin: 3px 0 0 -24px; pointer-events: none; }
+/* The glass is written under the design; both open the list of designs. */
+.plc-name > span { grid-area: 1 / 1; align-self: end; line-height: 22px; color: var(--dim); pointer-events: none; }
+.plc-name > button { grid-area: 1 / 2; min-height: 44px; padding: 0 2px; color: var(--brass); font-weight: 600; white-space: nowrap; }
 .plc-glasses { display: flex; gap: 8px; overflow-x: auto; margin: 0 -14px; padding: 4px 14px; scrollbar-width: none; }
-.plc-glasses button { flex: none; width: 68px; height: 68px; padding: 5px; border-radius: 10px; background: #e9e4d9; }
+.plc-glasses button { flex: none; width: 58px; height: 58px; padding: 4px; border-radius: 10px; background: #e9e4d9; }
 .plc-glasses button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--brass); }
-.plc-pick .plc-small { margin-top: 6px; }
 .plc-glasses img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
 /* 3D */
@@ -151,16 +179,16 @@ html:has(.plc) { scrollbar-gutter: auto; }
 
 /* A wide screen, or a phone on its side: controls beside the picture. */
 @media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
-  .plc { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 340px; }
+  .plc { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 340px; --plc-cover: 0px !important; --plc-shift: 0px !important; }
   .plc-bar { grid-column: 1 / -1; }
   .plc-start .plc-stage { grid-column: 1 / -1; }
-  .plc-panel { max-height: none; align-content: start; gap: 22px; padding: 14px 20px 20px; }
+  .plc-panel { grid-area: 2 / 2; align-self: stretch; height: auto; border-radius: 0; box-shadow: none; }
+  .plc .plc-handle { display: none; }
+  .plc-options, .is-low .plc-options { visibility: visible; padding: 14px 20px 20px; }
+  .plc-options > div { gap: 22px; }
+  .plc-model .plc-stage { margin-bottom: 0; }
   .plc-angles { flex-wrap: wrap; overflow: visible; margin: 0 -4px; padding: 4px 0; gap: 12px 0; }
   .plc-angles button { width: 77px; }
-  .plc-pick { order: -1; }
-  .plc-name { display: flex; flex-wrap: wrap; column-gap: 10px; margin: 0; }
-  .plc-name > span { margin: 0; }
-  .plc-name > button { margin: 0; padding: 0; flex-basis: 100%; text-align: left; }
   .plc-glasses { flex-wrap: wrap; overflow: visible; margin: 0; padding: 4px 0; gap: 7px; }
   .plc-glasses button { width: 54px; height: 54px; padding: 4px; }
   .plc-begin { grid-template-columns: minmax(0, 400px) minmax(0, 460px); justify-content: center; align-items: center; gap: clamp(32px, 7vw, 96px); }

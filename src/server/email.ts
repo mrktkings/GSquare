@@ -1,4 +1,4 @@
-// G Square's own emails (order confirmed, order shipped), sent through Amazon SES's HTTPS API.
+// G Square's own emails (order confirmed, order shipped, login code), sent through Amazon SES's HTTPS API.
 // Setup and keys: store-guide/keys.md.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -12,7 +12,7 @@ type Email = { to: string; bcc: string[]; replyTo: string; subject: string; html
 // The Amazon SES key every MRKT site shares (the MRKT_SES_ keys). The sender is G Square's own.
 const FROM = () => optional('GSQUARE_EMAIL_FROM') || 'G Square Home Decor <noreply@mrktlogistic.com>'
 
-async function send(mail: Email) {
+export async function send(mail: Email) {
   // On your own computer the email is saved as a page to look at, not sent.
   if (import.meta.env.DEV && optional('GSQUARE_LOCAL_FOLDER')) {
     const folder = join(optional('GSQUARE_LOCAL_FOLDER'), 'emails')

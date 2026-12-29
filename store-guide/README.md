@@ -22,6 +22,7 @@ emails are saved in `.local/emails` instead of sent. `npm run dev -- --fresh` pu
 - Home, shop with filters, rooms, glass library, size guide, custom projects, wishlist, order tracking.
 - "See it in your room": shoppers try a light on a photo of their own wall or ceiling.
 - Checkout for US addresses, paid by card through Razorpay. No account needed.
+- Customer login with a code sent by email, no password: their orders and tracking, saved address and wishlist.
 - A light with no price shows "Price on request" and collects requests instead.
 
 ## What the admin does
@@ -32,7 +33,7 @@ emails are saved in `.local/emails` instead of sent. `npm run dev -- --fresh` pu
 | Orders | Ship an order and email the tracking, print a packing slip, note a refund |
 | Products | Prices, photos, stock, what's in the shop and on the home page |
 | Glass library | Each glass, its swatch and description |
-| Customers | Who bought what, and the email list |
+| Customers | Who bought what, who has a login, and the email list |
 | Messages | Questions, price requests and custom projects with their photos |
 | Offers | The bar at the top, the sale, discount codes, the shipping price |
 | Store details | Email, phone, WhatsApp, hours, social pages |

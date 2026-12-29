@@ -65,7 +65,10 @@ function Details({ product }) {
   }, [product.id, variant.id])
   useEffect(() => setQty((n) => Math.max(1, Math.min(n, max))), [max])
 
-  const shipping = settings.shippingFee ? `US shipping ${usd(settings.shippingFee)}${settings.freeFrom ? `, free from ${usd(settings.freeFrom)}` : ''}` : 'Free shipping in the United States'
+  const shipping = settings.shippingFee ? `US shipping ${usd(settings.shippingFee)}${settings.freeFrom ? `, free from ${usd(settings.freeFrom)}` : ''}` : 'Free US shipping'
+  // The first sentence sells it; the rest is under Details.
+  const about = /^.*?[.!?](?=\s|$)/s.exec(product.description ?? '')?.[0] ?? product.description
+  const more = product.description?.slice(about.length).trim()
 
   return (
     <>
@@ -82,7 +85,7 @@ function Details({ product }) {
           <div className="buy__in">
             <h1>{product.title}</h1>
             <Price item={variant} />
-            {product.description && <p className="buy__about">{product.description}</p>}
+            {about && <p className="buy__about">{about}</p>}
 
             {product.variants.length > 1 && (
               <fieldset className="options">
@@ -112,7 +115,6 @@ function Details({ product }) {
                     </label>
                   ))}
                 </div>
-                {glass?.description && <p className="soft">{glass.description}</p>}
               </fieldset>
             )}
 
@@ -134,7 +136,7 @@ function Details({ product }) {
             ) : (
               <div className="buy__out">
                 <p>
-                  <strong>Sold out in this glass.</strong> Choose another, or ask us when it’s back.
+                  <strong>Sold out in this glass.</strong>
                 </p>
                 <QuoteForm about={name} topic="general" label="Ask about this glass" start={`Please tell me when the ${name} is back.`} />
               </div>
@@ -153,15 +155,18 @@ function Details({ product }) {
               {product.category === 'chandeliers' && (
                 <li>
                   <RulerIcon />
-                  <Link to="/size-guide">Check the size for your room</Link>
+                  <Link to="/size-guide">Size guide</Link>
                 </li>
               )}
             </ul>
 
+            <p className="soft buy__hand">Made by hand, so color and pattern vary a little.</p>
+
             <div className="folds">
-              {product.specs.length > 0 && (
-                <details open>
+              {(more || product.specs.length > 0) && (
+                <details>
                   <summary>Details</summary>
+                  {more && <p>{more}</p>}
                   <dl className="specs">
                     {variant.name && product.variants.length > 1 && (
                       <div>
@@ -179,17 +184,13 @@ function Details({ product }) {
                 </details>
               )}
               <details>
-                <summary>Made by hand</summary>
-                <p>The brass is cast, joined and finished by hand, and so is the glass. Yours will differ a little from the photos in color and pattern.</p>
-              </details>
-              <details>
                 <summary>Installing and care</summary>
-                <p>A licensed electrician should install it on a standard US junction box. To clean, switch it off and let it cool, then wipe with a soft dry cloth. Brass polish takes the antique finish off, so don’t use it.</p>
+                <p>Have a licensed electrician install it on a standard US junction box. To clean, let it cool, then wipe with a soft dry cloth. Don’t use brass polish.</p>
               </details>
               <details>
                 <summary>Shipping and returns</summary>
                 <p>
-                  We ship by standard ground service across the US. Check the box when it arrives and write any damage on the delivery receipt. <Link to="/policies/shipping">Shipping</Link> and <Link to="/policies/returns">returns</Link> in full.
+                  Ships by standard ground service. Write any damage on the delivery receipt. More on <Link to="/policies/shipping">shipping</Link> and <Link to="/policies/returns">returns</Link>.
                 </p>
               </details>
             </div>
@@ -202,7 +203,7 @@ function Details({ product }) {
           <div className="section__head">
             <h2>Other designs in {glass.name}</h2>
             <Link to={`/glass/${glass.id}`} className="link">
-              See them all
+              See all
             </Link>
           </div>
           <div className="grid grid--rail">

@@ -1,38 +1,14 @@
 // Places an order: prices the cart from the database, saves it as pending and opens a matching
-// Razorpay order. Customers don't sign in; they give an email address for the confirmation and the
+// Razorpay order. Customers don't have to log in; they give an email address for the confirmation and the
 // link to their order. The browser only sends option ids, quantities and a code; it never decides
 // the amount.
-import { STATES } from '../../data/catalog.js'
 import { usd } from '../../lib/format.js'
+import { account } from '../../server/account.ts'
+import { clip, readAddress } from '../../server/address.ts'
 import { db } from '../../server/db.ts'
 import { optional } from '../../server/env.ts'
 import { json, post } from '../../server/http.ts'
 import { createRazorpayOrder, RAZORPAY } from '../../server/razorpay.ts'
-
-type Address = { name: string; phone: string; line1: string; line2: string; city: string; state: string; zip: string }
-
-const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
-
-// Returns a tidy address, or the first problem found and the field it's in.
-function readAddress(raw: Record<string, unknown> | undefined): Address | [field: string, problem: string] {
-  const digits = clip(raw?.phone, 30).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')
-  const a = {
-    name: clip(raw?.name, 80),
-    phone: digits.replace(/^(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3'),
-    line1: clip(raw?.line1, 120),
-    line2: clip(raw?.line2, 120),
-    city: clip(raw?.city, 60),
-    state: clip(raw?.state, 2).toUpperCase(),
-    zip: clip(raw?.zip, 10),
-  }
-  if (a.name.length < 2) return ['name', 'Enter the full name for delivery.']
-  if (a.line1.length < 3) return ['line1', 'Enter the street address.']
-  if (a.city.length < 2) return ['city', 'Enter the city.']
-  if (!Object.hasOwn(STATES, a.state)) return ['state', 'Choose the state.']
-  if (!/^\d{5}(-\d{4})?$/.test(a.zip)) return ['zip', 'Enter a 5-digit ZIP code.']
-  if (!/^\d{10}$/.test(digits)) return ['phone', 'Enter a 10-digit US phone number.']
-  return a
-}
 
 const CODE_PROBLEMS: Record<string, (detail: string) => string> = {
   code_unknown: () => 'That code isn’t valid. Remove it or try another.',
@@ -40,7 +16,7 @@ const CODE_PROBLEMS: Record<string, (detail: string) => string> = {
   code_minimum: (cents) => `That code is for orders of ${usd(Number(cents))} or more.`,
 }
 
-export const { POST, ALL } = post('We couldn’t place your order. Please try again in a moment.', async (req) => {
+export const { POST, ALL } = post('We couldn’t place your order. Please try again in a moment.', async (req, { cookies }) => {
   const body = await req.json().catch(() => ({}))
   const email = clip(body.email, 200).toLowerCase()
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'Enter a valid email address.', field: 'email' }, 400)
@@ -69,6 +45,14 @@ export const { POST, ALL } = post('We couldn’t place your order. Please try ag
     if (code === 'total_too_low') return json({ error: 'This order is too small to pay for online. Please contact us.', code }, 400)
     if (CODE_PROBLEMS[code]) return json({ error: CODE_PROBLEMS[code](detail), code }, 409)
     throw error
+  }
+
+  // A logged-in customer's first address is kept for next time. Never worth losing an order over.
+  try {
+    const customer = await account(cookies)
+    if (customer && !customer.address) await db().from('customers').update({ address }).eq('id', customer.id)
+  } catch (e) {
+    console.error('Could not keep the address.', e)
   }
 
   const answer = { orderId: order.id, number: order.number, amount: order.total }

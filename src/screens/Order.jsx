@@ -120,7 +120,7 @@ export default function Order() {
             ))}
           </address>
           <p className="soft">
-            This page is private to you: anyone with its address can see your order. Something wrong? <Link to="/contact">Contact us</Link> soon, before it ships.
+            Keep this link private: it opens without a login. Something wrong? <Link to="/contact">Contact us</Link> before it ships.
           </p>
         </section>
       </div>

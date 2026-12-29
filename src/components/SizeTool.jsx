@@ -57,18 +57,16 @@ export default function SizeTool({ withTable = false }) {
           </div>
         )}
         <p className="size__answer" role="status">
-          Look for a chandelier about <strong>{size.across}&nbsp;in</strong> wide
+          About <strong>{size.across}&nbsp;in</strong> wide
           {withTable && (
             <>
-              {' '}
-              and {size.tall[0]} to {size.tall[1]} in tall. {table ? 'Hang its lowest point 30 to 36 in above the table.' : 'Keep its lowest point at least 7 ft above the floor.'}
+              , {size.tall[0]} to {size.tall[1]} in tall. Hang it {table ? '30 to 36 in above the table' : 'at least 7 ft above the floor'}.
             </>
           )}
-          {!withTable && '.'}
         </p>
         {!withTable && (
           <Link to="/size-guide" className="link">
-            Heights, sconces and more in the size guide
+            Size guide
           </Link>
         )}
       </div>

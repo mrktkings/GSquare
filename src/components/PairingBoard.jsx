@@ -41,7 +41,6 @@ export default function PairingBoard() {
   const views = VIEWS.filter(([, , fits]) => photos.some(fits))
   const now = views.find(([id]) => id === view) ?? views[0]
   const photo = (now && photos.find(now[2])) ?? photos[0]
-  const glass = glassById.get(variant.glass)
   const families = GLASS_FAMILIES.map((f) => ({ ...f, options: product.variants.filter((v) => glassById.get(v.glass)?.family === f.id) })).filter((f) => f.options.length)
 
   // Arrow keys move along either list, as in any set of choices.
@@ -60,7 +59,6 @@ export default function PairingBoard() {
       <div className="wrap">
         <div className="pair__head">
           <h2 id="pair-title">Pair the brass with the glass</h2>
-          <p>Pick a design, then try each glass it comes in.</p>
         </div>
         <div className="pair__board">
           <div className="pair__brass" role="radiogroup" aria-label="Brass design" ref={rail} onKeyDown={onKeys}>
@@ -114,7 +112,6 @@ export default function PairingBoard() {
                 </div>
               ))}
             </div>
-            {glass?.description && <p className="soft">{glass.description}</p>}
             <div className="pair__actions">
               {variant.price != null && inStock(variant) && (
                 <button type="button" className="btn" onClick={() => addToCart(variant.id)}>

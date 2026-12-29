@@ -1,29 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import AddressFields, { ADDRESS_CHECKS, EMPTY_ADDRESS } from '../components/AddressFields.jsx'
 import { CartLine } from '../components/CartDrawer.jsx'
 import Field, { focusProblem, isEmail } from '../components/Field.jsx'
 import { CloseIcon } from '../components/Icons.jsx'
-import { STATES } from '../data/catalog.js'
 import useModal from '../hooks/useModal.js'
 import usePageTitle from '../hooks/usePageTitle.js'
 import { rpc, send } from '../lib/api.js'
 import { usd } from '../lib/format.js'
 import { trackCheckout, trackPurchase } from '../lib/pixel.js'
 import { pay } from '../lib/razorpay.js'
+import { useAccount } from '../store/AccountContext.jsx'
 import { useCatalog } from '../store/CatalogContext.jsx'
 import { rememberOrder, shippingFor, useStore } from '../store/StoreContext.jsx'
 
 const FORM_KEY = 'g-square:checkout:v1'
-const CHECKS = {
-  email: (v) => !isEmail(v) && 'Enter a valid email address.',
-  name: (v) => v.trim().length < 2 && 'Enter the full name for delivery.',
-  line1: (v) => v.trim().length < 3 && 'Enter the street address.',
-  city: (v) => v.trim().length < 2 && 'Enter the city.',
-  state: (v) => !v && 'Choose the state.',
-  zip: (v) => !/^\d{5}(-\d{4})?$/.test(v.trim()) && 'Enter a 5-digit ZIP code.',
-  phone: (v) => v.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '').length !== 10 && 'Enter a 10-digit US phone number.',
-}
-const EMPTY = { email: '', name: '', line1: '', line2: '', city: '', state: '', zip: '', phone: '' }
+const CHECKS = { email: (v) => !isEmail(v) && 'Enter a valid email address.', ...ADDRESS_CHECKS }
+const EMPTY = { email: '', ...EMPTY_ADDRESS }
 
 // The address stays in this browser for the visit, so a closed tab or a failed payment doesn't
 // mean typing it again.
@@ -51,6 +44,13 @@ export default function Checkout() {
   const [pretend, setPretend] = useState(null)
   const formRef = useRef(null)
   const paid = useRef(false)
+
+  // A logged-in customer's details, unless they've started typing others.
+  const { customer } = useAccount()
+  useEffect(() => {
+    if (!customer) return
+    setForm((f) => ({ ...f, email: f.email || customer.email, ...(customer.address && !f.name && !f.line1 ? customer.address : {}) }))
+  }, [customer])
 
   // Prices and stock must be right this minute.
   useEffect(() => {
@@ -100,7 +100,7 @@ export default function Checkout() {
     }
   }
   const check = (name) => () => form[name] && setProblems((p) => ({ ...p, [name]: CHECKS[name](form[name]) || null }))
-  const field = (name, label, more = {}) => <Field label={label} name={name} value={form[name]} onChange={set(name)} onBlur={CHECKS[name] ? check(name) : undefined} problem={problems[name]} {...more} />
+  const bind = (name) => ({ value: form[name], onChange: set(name), onBlur: CHECKS[name] ? check(name) : undefined, problem: problems[name] })
 
   const applyCode = async (e) => {
     e.preventDefault()
@@ -170,7 +170,6 @@ export default function Checkout() {
     return (
       <div className="wrap note-page">
         <h1>Your cart is empty</h1>
-        <p>Pick a brass design, then the glass you like.</p>
         <Link to="/shop" className="btn">
           See all lighting
         </Link>
@@ -183,24 +182,14 @@ export default function Checkout() {
       <h1>Checkout</h1>
       <form className="form checkout__form" onSubmit={submit} noValidate ref={formRef} id="checkout">
         <h2>Contact</h2>
-        {field('email', 'Email', { type: 'email', autoComplete: 'email', hint: 'For your confirmation and tracking. No account needed.' })}
+        {!customer && (
+          <p className="checkout__login">
+            Ordered before? <Link to="/account?next=/checkout">Log in</Link> to fill this in.
+          </p>
+        )}
+        <Field label="Email" name="email" type="email" autoComplete="email" hint="For your confirmation and tracking." {...bind('email')} />
         <h2>Deliver to</h2>
-        {field('name', 'Full name', { autoComplete: 'name' })}
-        {field('line1', 'Street address', { autoComplete: 'address-line1' })}
-        {field('line2', 'Apartment, suite or floor', { autoComplete: 'address-line2', optional: true })}
-        {field('city', 'City', { autoComplete: 'address-level2' })}
-        <div className="pairs">
-          <Field label="State" name="state" as="select" autoComplete="address-level1" value={form.state} onChange={set('state')} problem={problems.state}>
-            <option value="">Choose</option>
-            {Object.entries(STATES).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </Field>
-          {field('zip', 'ZIP code', { inputMode: 'numeric', autoComplete: 'postal-code', maxLength: 10 })}
-        </div>
-        {field('phone', 'Phone', { type: 'tel', autoComplete: 'tel', hint: 'For the delivery driver.' })}
+        <AddressFields bind={bind} />
       </form>
 
       <aside className="checkout__side" aria-label="Your order">
@@ -256,7 +245,7 @@ export default function Checkout() {
           {busy || `Pay ${usd(total)}`}
         </button>
         <p className="soft checkout__small">
-          Payment is taken by Razorpay. By paying you accept our <Link to="/policies/terms">terms of sale</Link>.
+          Paid through Razorpay. By paying you accept our <Link to="/policies/terms">terms of sale</Link>.
         </p>
       </aside>
 
